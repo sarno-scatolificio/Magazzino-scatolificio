@@ -75,6 +75,13 @@ export function riepilogoTorri(torri) {
 /** Le piattelle (per ora gli unici ricambi registrati per testa) */
 export const isPiattella = (codiceArticolo) => /piattell/i.test(codiceArticolo || '');
 
+/**
+ * Un solo pezzo per testa? Vale SOLO per le piattelle (su ogni testa ne è montata una e una soltanto). Per tutti gli altri
+ * ricambi registrati per testa (cuscinetti dell'Uniformer, gommini…) su una testa se ne possono sostituire anche più di
+ * uno: la quantità può essere maggiore del numero di teste scelte (almeno un pezzo per testa).
+ */
+export const unaPerTesta = (product) => isPiattella(product?.codice_articolo);
+
 /** Torre assegnata all'articolo nella scheda (campo `torre`): '' se non ce n'è */
 export const torreDelProdotto = (product) => String(product?.torre || '').replace(/\s+/g, ' ').trim();
 
