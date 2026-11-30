@@ -1687,6 +1687,12 @@
         <label class="block text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mb-1.5" for="int-new-dettagli">Dettagli <span class="normal-case tracking-normal text-graphite-500 font-sans font-normal">(facoltativi)</span></label>
         <textarea id="int-new-dettagli" rows="3" maxlength="1000" placeholder="Altre indicazioni utili per fare il lavoro…" class="w-full rounded-lg bg-graphite-800 border border-graphite-700 px-3.5 py-2.5 text-sm focus:border-amber-400 outline-none transition-colors resize-none"></textarea>
       </div>
+      <!-- Ricambio necessario (facoltativo, solo per gli interventi da effettuare): con la giacenza in tempo reale -->
+      <div class="int-step" id="int-step-ricambi" data-locked="true">
+        <label class="block text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mb-1.5">Ricambio necessario <span class="normal-case tracking-normal text-graphite-500 font-sans font-normal">(facoltativo)</span></label>
+        <div id="int-new-ricambi-list" class="space-y-2"></div>
+        <button type="button" id="int-new-ricambi-add" class="press-spring w-full mt-2 flex items-center justify-center gap-2 rounded-lg border border-dashed border-graphite-600 text-graphite-300 hover:bg-graphite-800 px-3 min-h-[44px] text-xs font-display font-semibold uppercase tracking-wide"><i data-lucide="plus" class="w-4 h-4"></i><span id="int-new-ricambi-add-label">Aggiungi ricambio</span></button>
+      </div>
       <!-- Operatori: chi effettua il lavoro, scelto già qui (elenco o nome scritto a mano, non salvato in elenco) -->
       <div class="int-step" id="int-step-operatori" data-locked="true">
         <label id="int-new-operatore-label" class="block text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mb-1.5">Operatori assegnati <span class="normal-case tracking-normal text-graphite-500 font-sans font-normal">(facoltativo, puoi sceglierne più di uno)</span></label>
@@ -1782,6 +1788,10 @@
         </button>
       </div>
       <!-- Ricambi prelevati dal magazzino (interventi effettuati) -->
+      <div id="int-detail-previsti" class="hidden card-plate rounded-xl p-3.5">
+        <p class="text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mb-2">Ricambi previsti</p>
+        <ul id="int-detail-previsti-list" class="space-y-2"></ul>
+      </div>
       <div id="int-detail-ricambi" class="hidden card-plate rounded-xl p-3.5">
         <p class="text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mb-2">Ricambi dal magazzino</p>
         <ul id="int-detail-ricambi-list" class="space-y-2"></ul>

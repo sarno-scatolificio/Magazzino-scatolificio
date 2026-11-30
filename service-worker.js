@@ -18,7 +18,7 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v324';
+const CACHE_NAME = 'magazzino-shell-v326';
 const APP_SHELL = [
   './',
   './index.html',
@@ -97,6 +97,7 @@ const APP_SHELL = [
   './js/features/interventi/interventi-unseen.js',
   './js/features/interventi/interventi-new.js',
   './js/features/interventi/interventi-ricambi.js',
+  './js/features/interventi/interventi-previsti.js',
   './js/features/interventi/interventi-detail.js',
   './js/features/interventi/interventi-desktop.js',
   './js/features/interventi/interventi-operatori-pick.js',
