@@ -60,7 +60,7 @@ let rcNow = R_MIN; // raggio su cui stanno i centri delle teste
 let headR = 17; // raggio del cerchio di una testa
 let chosen = new Map(); // teste scelte: chiave "torre:testa:pos" -> { t: indice torre, n: testa, p: 'S' | 'I' | null }
 let quantita = 1; // quantità del prelievo all'apertura
-let nomePezzi = 'piattelle'; // come si chiamano i pezzi nei messaggi (piattelle, cuscinetti, ricambi)
+let strict = true; // true: un solo pezzo per testa (piattelle); false: più pezzi per testa ammessi (quantità ≥ teste scelte)
 let lastA = null;
 let lastT = 0; // istante dell'ultimo movimento del dito (per la velocità e per sapere se il dito si è fermato)
 let sx = 0;
@@ -147,12 +147,12 @@ export function initTestaPicker() {
  * @param {{machine: string, torri: {nome: string, teste: number, tipo: 'singola'|'doppia'}[], selected?: {torre: string, testa: number, pos: string|null}[], quantita?: number}} opts
  * @returns {Promise<{punti: {torre: string, testa: number, pos: string|null}[], quantita: number}|null>}
  */
-export function openTestaPicker({ machine, torri: towers, selected = [], quantita: qty = 1, posizione = null, pezzi = 'piattelle' }) {
+export function openTestaPicker({ machine, torri: towers, selected = [], quantita: qty = 1, posizione = null, unaPerTesta = true }) {
   return new Promise((resolve) => {
     resolveFn = resolve;
     torri = towers && towers.length ? towers : [{ nome: '', teste: 1, tipo: 'singola' }];
     quantita = Math.max(1, Math.round(qty) || 1);
-    nomePezzi = pezzi || 'pezzi';
+    strict = unaPerTesta !== false;
     chosen = new Map();
     // posizione fissa dalla scheda articolo: conta solo con una torre a teste doppie
     fixedPos = (posizione === 'S' || posizione === 'I') && torri.some((x) => x.tipo === 'doppia') ? posizione : null;
@@ -162,7 +162,7 @@ export function openTestaPicker({ machine, torri: towers, selected = [], quantit
       const p = torri[t].tipo === 'doppia' ? (fixedPos || (s.pos === 'I' ? 'I' : 'S')) : null;
       if (Number.isInteger(s.testa) && s.testa >= 1 && s.testa <= torri[t].teste) chosen.set(keyOf(t, s.testa, p), { t, n: s.testa, p });
     });
-    els.title.textContent = quantita > 1 || chosen.size > 1 ? 'Teste montate' : 'Testa montata';
+    els.title.textContent = (strict && quantita > 1) || chosen.size > 1 ? 'Teste montate' : 'Testa montata';
     els.sub.textContent = (torri.length === 1 && torri[0].nome ? `${machine} · ${torri[0].nome}` : machine) + (fixedPos ? ` · ${fixedPos === 'S' ? 'superiore' : 'inferiore'}` : '');
     const first = sorted()[0];
     curPos = fixedPos || first?.p || 'S';
@@ -399,14 +399,14 @@ function refreshLabels() {
   const here = chosen.has(keyOf(tIdx, sel, posNow()));
   els.add.textContent = here ? `Togli ${nowDesc()}` : `Aggiungi ${nowDesc()}`;
   let ok;
-  if (n === 0) ok = quantita === 1 ? `Conferma ${nowDesc()}` : `Scegli ${quantita} teste`;
-  else if (quantita > 1) ok = `Conferma (${n} di ${quantita})`;
+  if (n === 0) ok = quantita === 1 || !strict ? `Conferma ${nowDesc()}` : `Scegli ${quantita} teste`;
+  else if (strict && quantita > 1) ok = `Conferma (${n} di ${quantita})`;
   else ok = n === 1 ? `Conferma ${descOf(sorted()[0]).replace(/^(.*· )?(\d+)/, '$1testa $2')}` : `Conferma ${n} teste`;
   els.ok.textContent = ok;
   if (n) {
     els.chosen.textContent = `${plural(n, 'Scelta', 'Scelte')}: ${sorted().map(descOf).join(' · ')}`;
     els.chosen.classList.remove('hidden');
-  } else if (quantita > 1) {
+  } else if (strict && quantita > 1) {
     els.chosen.textContent = `Servono ${quantita} teste: puntale e tocca «Aggiungi testa»`;
     els.chosen.classList.remove('hidden');
   } else {
@@ -456,11 +456,23 @@ function finish(list, qty) {
 }
 
 function tryConfirm() {
-  const picks = chosen.size ? sorted() : quantita === 1 ? [{ t: tIdx, n: sel, p: posNow() }] : [];
+  const picks = chosen.size ? sorted() : strict && quantita !== 1 ? [] : [{ t: tIdx, n: sel, p: posNow() }];
   const n = picks.length;
   const Q = quantita;
+  if (!strict) {
+    // Più pezzi per testa ammessi (es. cuscinetti dell'Uniformer): basta un pezzo per ogni testa scelta, la quantità può essere maggiore
+    if (n > Q) {
+      showNote(`Hai scelto ${n} teste ma la quantità è ${Q}: serve almeno un pezzo per testa.`, [
+        { label: `Imposta quantità ${n}`, primary: true, run: () => finish(picks, n) },
+        { label: 'Correggi', run: hideNote },
+      ]);
+      return;
+    }
+    finish(picks, Q);
+    return;
+  }
   if (n === 0) {
-    showNote(`Hai impostato ${Q} ${nomePezzi}: scegli ${Q} teste. Punta una testa e tocca «Aggiungi testa».`);
+    showNote(`Hai impostato ${Q} piattelle: scegli ${Q} teste. Punta una testa e tocca «Aggiungi testa».`);
     return;
   }
   if (n === Q) {
@@ -469,8 +481,8 @@ function tryConfirm() {
   }
   if (Q === 1) {
     // Quantità lasciata a 1 ma scelte più teste: si chiede quante piattelle sono state prelevate davvero
-    showNote(`Hai scelto ${n} teste. Hai prelevato davvero ${n} ${nomePezzi}?`, [
-      { label: `Sì, ${n} ${nomePezzi}`, primary: true, run: () => finish(picks, n) },
+    showNote(`Hai scelto ${n} teste. Hai prelevato davvero ${n} piattelle?`, [
+      { label: `Sì, ${n} piattelle`, primary: true, run: () => finish(picks, n) },
       { label: 'Correggi', run: hideNote },
     ]);
     return;
