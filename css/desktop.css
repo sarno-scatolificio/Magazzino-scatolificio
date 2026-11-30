@@ -205,7 +205,7 @@
   .id-chips { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
   .id-tag { font: 600 10px 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; white-space: nowrap; }
   .id-tag--da { background: #e4e9f6; color: #1f3a8a; } .id-tag--co { background: #fdebd6; color: #8a4b08; } .id-tag--ok { background: #e3f3ea; color: #176a3d; }
-  .id-tag--prog { background: #e0f2fe; color: #075985; } .id-tag--warn { background: #fee4e2; color: #b42318; }
+  .id-tag--prog { background: #e0f2fe; color: #075985; } .id-tag--warn { background: #fee4e2; color: #b42318; } .id-tag--miss { background: #ffe4e6; color: #be123c; }
   .id-new { width: 8px; height: 8px; border-radius: 50%; background: var(--accent, #1f3a8a); flex: none; }
 
   .id-panel { position: sticky; top: calc(var(--header-h, 56px) + 16px); background: #fff; border: 1px solid #dde2ec; border-radius: 14px; padding: 22px; }
