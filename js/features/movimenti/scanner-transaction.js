@@ -13,7 +13,7 @@ import { loadIdlePanel } from './scanner-idle.js';
 import { normPunto } from '../magazzino/punti-utilizzo.js';
 import { paintPunti } from './scanner-punti.js';
 import { resetTesta } from './scanner-testa.js';
-import { paramTeste, isPiattella } from '../magazzino/testa-macchine.js';
+import { paramTeste, unaPerTesta } from '../magazzino/testa-macchine.js';
 import { refreshPrestitiCount } from './prestiti.js';
 import { toastError, toastSuccess, toastWarning } from '../../shared/toast.js';
 
@@ -193,28 +193,33 @@ export async function confirmTransaction() {
       const same = ss.puntiSuggeriti.find((s) => normPunto(s.punto) === normPunto(punto));
       if (same) punto = same.punto;
     }
-    // Piattelle e articoli con una torre assegnata (cuscinetti e ricambi tecnici): serve una testa per ogni pezzo (la vita utile
-    // si calcola per testa) e le teste devono essere tante quanto la quantità; il macchinario si ricava dalla scheda o dalla linea
+    // Piattelle su un macchinario con teste: serve una testa per ogni piattella (la vita utile si calcola per testa) e
+    // le teste devono essere tante quanto la quantità; il macchinario si ricava dalla linea
     if (ss.testa) {
-      const tipo = isPiattella(ss.currentProduct.codice_articolo) ? 'piattella' : ss.currentProduct.categoria === 'cuscinetti' ? 'cuscinetto' : 'ricambio';
-      const [uno, tanti] = { piattella: ['la piattella', 'le piattelle'], cuscinetto: ['il cuscinetto', 'i cuscinetti'], ricambio: ['il ricambio', 'i ricambi'] }[tipo];
       if (!ss.testa.macchinario) {
         feedback.errorAction();
         flagMissing(els.testaBtn);
-        toastError(`Scegli il macchinario e la testa su cui monti ${uno}.`);
+        toastError('Scegli il macchinario e la testa su cui monti la piattella.');
         return;
       }
       const scelte = ss.testa.value || [];
       if (!scelte.length) {
         feedback.errorAction();
         flagMissing(els.testaBtn);
-        toastError(quantita > 1 ? `Scegli le ${quantita} teste su cui monti ${tanti}.` : `Scegli la testa su cui monti ${uno}.`);
+        toastError(!unaPerTesta(ss.currentProduct) ? 'Scegli la testa su cui monti il ricambio.' : quantita > 1 ? `Scegli le ${quantita} teste su cui monti le piattelle.` : 'Scegli la testa su cui monti la piattella.');
         return;
       }
-      if (scelte.length !== quantita) {
+      // Piattelle: una e una sola per testa (teste = quantità). Altri ricambi: anche più pezzi per testa (almeno uno per testa)
+      const strict = unaPerTesta(ss.currentProduct);
+      if (strict ? scelte.length !== quantita : scelte.length > quantita) {
         feedback.errorAction();
         flagMissing(els.testaBtn);
-        toastError(`Hai scelto ${scelte.length} ${scelte.length === 1 ? 'testa' : 'teste'} ma la quantità è ${quantita}: devono essere uguali.`, 6000);
+        toastError(
+          strict
+            ? `Hai scelto ${scelte.length} ${scelte.length === 1 ? 'testa' : 'teste'} ma la quantità è ${quantita}: devono essere uguali.`
+            : `Hai scelto ${scelte.length} teste ma la quantità è ${quantita}: serve almeno un pezzo per testa.`,
+          6000
+        );
         return;
       }
       ({ teste, puntiTesta } = paramTeste(scelte, ss.testa.torri));
