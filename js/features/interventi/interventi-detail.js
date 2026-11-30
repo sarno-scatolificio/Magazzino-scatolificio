@@ -4,8 +4,10 @@
 // Parte di quello che prima era un unico interventi.js (vedi interventi.js).
 
 import { $, STATO_CHIP, authorName, els, state } from './interventi-shared.js';
-import { STATI, dayKey, deleteIntervento, lineaLabel, operatoriDi, ricambiDi, signedUrls, updateEsito, updateRicambi } from './interventi-data.js';
-import { applyRicambi, pickRicambi } from './interventi-ricambi.js';
+import { STATI, dayKey, deleteIntervento, lineaLabel, operatoriDi, ricambiDi, ricambiPrevistiDi, signedUrls, updateEsito, updateRicambi } from './interventi-data.js';
+import { disponibilita, dispClass, loadStock } from './interventi-previsti.js';
+import { escapeHtml } from '../magazzino/products-shared.js';
+import { applyRicambi, askRicambi, pickRicambi } from './interventi-ricambi.js';
 import { createOperatoriPicker, operatoriLabelHtml } from './interventi-operatori-pick.js';
 import { authState, isAdmin } from '../../core/auth.js';
 import { closeOverlay, enableSheetDrag, openOverlay, setButtonBusy, syncSegIndicator } from '../../shared/ui-utils.js';
@@ -233,6 +235,33 @@ function paintRicambi() {
     ul.appendChild(li);
   });
   window.lucide?.createIcons();
+  paintPrevisti();
+}
+
+/** Ricambi previsti (intervento non ancora effettuato) con la giacenza di adesso: si rilegge ogni volta che si apre la scheda */
+function paintPrevisti() {
+  const wrap = $('int-detail-previsti');
+  const ul = $('int-detail-previsti-list');
+  const row = detail?.row;
+  const list = row ? ricambiPrevistiDi(row) : [];
+  const show = list.length > 0 && row.stato !== 'effettuato';
+  wrap.classList.toggle('hidden', !show);
+  if (!show) {
+    ul.innerHTML = '';
+    return;
+  }
+  const draw = () => {
+    ul.innerHTML = list
+      .map((p) => {
+        const d = disponibilita(p);
+        return `<li class="text-sm leading-snug"><span class="font-mono font-semibold text-graphite-100 break-all">${escapeHtml(p.codice)}</span> <span class="font-mono text-graphite-300">×${p.quantita}</span><span class="block ui-note ${dispClass(d)}">${escapeHtml(d.text)}${p.descrizione ? ` · ${escapeHtml(p.descrizione)}` : ''}</span></li>`;
+      })
+      .join('');
+  };
+  draw();
+  loadStock(list.map((p) => p.product_id), { force: true }).then(() => {
+    if (detail?.row === row) draw();
+  });
 }
 
 /** Sostituisce l'intervento aggiornato in tutti gli elenchi in memoria */
@@ -322,9 +351,46 @@ async function saveDetail() {
     closeOverlay(els.detModal);
     return;
   }
+  // Da effettuare / da completare → Effettuato: «Per effettuare questo intervento hai prelevato dei ricambi dal magazzino?»
+  // (se l'intervento ha già i suoi ricambi registrati non si chiede di nuovo). Indietro = non si salva nulla.
+  const completing = detail.stato === 'effettuato' && row.stato !== 'effettuato' && !ricambiDi(row).length;
+  let selections = [];
+  let ricambiExtra;
+  if (completing) {
+    // Con ricambi PREVISTI alla creazione non si chiede «hai prelevato?»: il foglio si apre già con quelli (si tolgono i non usati)
+    const previsti = ricambiPrevistiDi(row);
+    const answer = previsti.length ? 'si' : await askRicambi();
+    if (!answer) return;
+    if (answer === 'si') {
+      const picked = await pickRicambi({
+        initial: previsti.map((p) => ({ product_id: p.product_id, quantita: p.quantita })),
+        context: `${lineaLabel(row.linea)} · ${row.macchina}`,
+        linea: row.linea,
+        macchina: row.macchina,
+        titolo: descrizione,
+        emptyLabel: 'Salva senza ricambi',
+        emptyNote: 'Nessun ricambio selezionato: l\'intervento si salva comunque e resta segnalato come "Ricambi da indicare" tra gli effettuati.',
+      });
+      if (!picked) return; // foglio chiuso: si torna alla scheda
+      selections = picked;
+    }
+    // «Sì»: finché i ricambi non sono stati scalati (o se non ne è stato scelto nessuno) resta il promemoria «Ricambi da indicare»
+    ricambiExtra = { ricambi: [], ricambi_mancanti: answer === 'si' };
+  }
   setButtonBusy(els.detSave, true, 'Salvataggio…');
+  let applied = { done: [], failed: [] };
   try {
-    const updated = await updateEsito(row, { stato: detail.stato, note, dettagli, descrizione, operatori: detail.operatori, esitoAt: detail.stato === 'effettuato' ? detail.esitoAt : null, foto: detail.foto, rimuoviFoto: detail.rimuovi, authorName: authorName() });
+    let updated = await updateEsito(row, { stato: detail.stato, note, dettagli, descrizione, operatori: detail.operatori, esitoAt: detail.stato === 'effettuato' ? detail.esitoAt : null, foto: detail.foto, rimuoviFoto: detail.rimuovi, authorName: authorName(), extra: ricambiExtra });
+    // Ricambi scelti: si scalano DOPO aver salvato l'esito (se qualcosa va storto l'intervento resta "Ricambi da indicare", mai prelievi doppi)
+    if (selections.length) {
+      applied = await applyRicambi(selections, { linea: row.linea, macchina: row.macchina, descrizione });
+      try {
+        updated = await updateRicambi(updated, { ricambi: applied.done, ricambiMancanti: applied.failed.length > 0 });
+      } catch (err) {
+        console.error(err);
+        toastError('Ricambi scalati dal magazzino, ma non registrati sull\'intervento: controllali in Movimenti e NON ripetere il prelievo.', 9000);
+      }
+    }
     state.open = state.open.filter((r) => r.id !== updated.id);
     state.done = state.done.filter((r) => r.id !== updated.id);
     state.doneRecent = state.doneRecent.filter((r) => r.id !== updated.id);
@@ -340,7 +406,13 @@ async function saveDetail() {
         toastSuccess('Intervento aggiornato.', 2500);
       } else {
         feedback.interventoDone();
-        toastSuccess('Intervento effettuato.', 2500);
+        if (applied.failed.length) {
+          toastError(`Intervento effettuato, ma ricambi NON scalati: ${applied.failed.map((f) => `${f.sel.product.codice_articolo} (${f.message})`).join(', ')}. Aprilo e tocca "Indica ricambi".`, 9000);
+        } else if (ricambiExtra && !applied.done.length && ricambiExtra.ricambi_mancanti) {
+          toastWarning('Intervento effettuato: ricambi da indicare.', 4000);
+        } else {
+          toastSuccess(applied.done.length ? `Intervento effettuato, ${applied.done.length} ${applied.done.length === 1 ? 'ricambio scalato' : 'ricambi scalati'} dal magazzino.` : 'Intervento effettuato.', 3500);
+        }
       }
     } else {
       state.open.push(updated);

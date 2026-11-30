@@ -36,7 +36,9 @@ export function dettagliPdf(r) {
 }
 
 /** Ricambi prelevati dal magazzino per un intervento: [{ product_id, codice, categoria, descrizione, quantita, locazione }] */
-export const ricambiDi = (r) => (Array.isArray(r?.ricambi) ? r.ricambi : []);
+export const ricambiDi = (r) => (Array.isArray(r?.ricambi) ? r.ricambi.filter((x) => !x.previsto) : []);
+/** Ricambi PREVISTI alla creazione (non ancora prelevati): [{ product_id, codice, categoria, descrizione, quantita, previsto: true }] */
+export const ricambiPrevistiDi = (r) => (Array.isArray(r?.ricambi) ? r.ricambi.filter((x) => x.previsto) : []);
 export const ricambiLabel = (x) => `${x.codice} ×${x.quantita}`;
 
 /** 'L1-L2' = intervento rapido condiviso da una macchina presente su entrambe le linee */
@@ -110,12 +112,12 @@ async function removeFoto(paths) {
 }
 
 /** Nuovo intervento (stato iniziale: da effettuare). `foto` = Blob JPEG o null; `operatori` = chi lo effettua (dall'elenco o scritti a mano) */
-export async function createIntervento({ linea, macchina, descrizione, dettagli = '', foto = null, authorName = '', operatori = [] }) {
+export async function createIntervento({ linea, macchina, descrizione, dettagli = '', foto = null, authorName = '', operatori = [], ricambiPrevisti = [] }) {
   let path = null;
   if (foto) path = await uploadFoto(foto);
   const { data, error } = await supabase
     .from('manutenzioni_soste')
-    .insert({ linea, macchina, descrizione, dettagli: (dettagli || '').trim() || null, foto_promemoria_path: path, created_by_name: authorName || null, operatori: [...new Set(operatori)] })
+    .insert({ linea, macchina, descrizione, dettagli: (dettagli || '').trim() || null, foto_promemoria_path: path, created_by_name: authorName || null, operatori: [...new Set(operatori)], ...(ricambiPrevisti.length ? { ricambi: ricambiPrevisti } : {}) })
     .select(COLS)
     .single();
   if (error) {

@@ -4,7 +4,7 @@
 // Parte di quello che prima era un unico interventi.js (vedi interventi.js).
 
 import { $, CHIP_RICAMBI, STATO_CHIP, els, state } from './interventi-shared.js';
-import { LINEE, STATI, dayKey, formatOperatore, keyToDate, lineaLabel, listEffettuatiDays, listEffettuatiRange, listOperatori, listRapidi, operatoriDi, ricambiDi, ricambiLabel, signedUrls, sortOperatori } from './interventi-data.js';
+import { LINEE, STATI, dayKey, formatOperatore, keyToDate, lineaLabel, listEffettuatiDays, listEffettuatiRange, listOperatori, listRapidi, operatoriDi, ricambiDi, ricambiPrevistiDi, ricambiLabel, signedUrls, sortOperatori } from './interventi-data.js';
 import { emptyStateHtml, groupOpenMs, staggerIndex, syncSegIndicator } from '../../shared/ui-utils.js';
 import { escapeHtml } from '../magazzino/products-shared.js';
 import feedback from '../../shared/feedback.js';
@@ -497,6 +497,7 @@ function buildRow(r, isNew) {
       ${r.stato === 'sospeso' ? `<span class="inline-block ui-label font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1 mr-1 ${STATO_CHIP.sospeso}">${STATI.sospeso}</span>` : ''}
       ${r.rapido_id && r.stato !== 'effettuato' ? `<span class="inline-block ui-label font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1 mr-1 bg-sky-100 text-sky-800">Programmato</span>` : ''}
       ${r.ricambi_mancanti ? `<span class="inline-block ui-label font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1 ${CHIP_RICAMBI}">Ricambi da indicare</span>` : ''}
+      ${r.stato !== 'effettuato' && ricambiPrevistiDi(r).length ? `<span data-prev-chip="${escapeHtml(r.id)}" style="display:none" class="inline-block ui-label font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded-full mb-1 mr-1 bg-rose-100 text-rose-800"></span>` : ''}
       <p class="text-sm font-medium text-graphite-100 leading-snug line-clamp-3">${escapeHtml(r.descrizione)}</p>
       ${r.stato !== 'effettuato' && r.dettagli ? `<p class="text-xs text-graphite-500 mt-1 line-clamp-2">Dettagli: ${escapeHtml(r.dettagli)}</p>` : ''}
       ${r.note_esito ? `<p class="text-xs text-graphite-500 mt-1 line-clamp-1">${r.stato === 'effettuato' ? 'Post intervento' : 'Da completare'}: ${escapeHtml(r.note_esito)}</p>` : ''}

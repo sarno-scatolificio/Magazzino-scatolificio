@@ -8,7 +8,9 @@ import { closeOverlay, enableSheetDrag, openOverlay, setButtonBusy, syncSegIndic
 import { confirmDialog } from '../../shared/ui-modal.js';
 import { createIntervento, dayKey, deleteIntervento, lineaLabel, rapidoMatches, updateEsito } from './interventi-data.js';
 import { ensureOperatori, ensureRapidi, loadDay, paintTabs, renderList } from './interventi-list.js';
-import { applyRicambi, askRicambi, pickRicambi } from './interventi-ricambi.js';
+import { applyRicambi, askRicambi, pickRicambi, toPlannedRicambio } from './interventi-ricambi.js';
+import { disponibilita, dispClass, loadStock } from './interventi-previsti.js';
+import { escapeHtml } from '../magazzino/products-shared.js';
 import feedback from '../../shared/feedback.js';
 import { listDistinctMacchine } from '../../data/supabase.js';
 import { createOperatoriPicker, operatoriLabelHtml } from './interventi-operatori-pick.js';
@@ -104,7 +106,67 @@ export function initNewSheet() {
     paintNew();
   });
 
+  // Ricambio necessario (facoltativo): scelta dal foglio ricambi, con la giacenza che si aggiorna da sola
+  $('int-new-ricambi-add').addEventListener('click', addRicambiPrevisti);
+  $('int-new-ricambi-list').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rm]');
+    if (!b) return;
+    feedback.tap();
+    draft.ricambi = draft.ricambi.filter((x) => x.product_id !== b.dataset.rm);
+    paintNew({ keepText: true });
+  });
+
   els.newSave.addEventListener('click', saveNew);
+}
+
+async function addRicambiPrevisti() {
+  const picked = await pickRicambi({
+    plan: true,
+    context: `${lineaLabel(draft.linea)} · ${draft.macchina}`,
+    linea: draft.linea,
+    macchina: draft.macchina,
+    titolo: draft.desc,
+    emptyLabel: 'Nessun ricambio',
+    initial: draft.ricambi.map((p) => ({ product_id: p.product_id, quantita: p.quantita })),
+  });
+  if (!picked) return; // foglio chiuso: la lista resta com'era
+  draft.ricambi = picked.map(toPlannedRicambio);
+  paintNew({ keepText: true });
+}
+
+/** Elenco dei ricambi previsti con la giacenza attuale (si rilegge ogni volta che si apre il modulo e ogni 20 secondi) */
+function paintRicambiNew() {
+  const list = $('int-new-ricambi-list');
+  list.innerHTML = draft.ricambi
+    .map((p) => {
+      const d = disponibilita(p);
+      return `<div class="flex items-center gap-2 rounded-lg border border-graphite-700 bg-graphite-800 px-3 py-2">
+        <div class="min-w-0 flex-1">
+          <p class="text-sm leading-snug"><span class="font-mono font-semibold text-graphite-100 break-all">${escapeHtml(p.codice)}</span> <span class="font-mono text-graphite-300">×${p.quantita}</span></p>
+          <p class="ui-note ${dispClass(d)}">${escapeHtml(d.text)}</p>
+        </div>
+        <button type="button" data-rm="${escapeHtml(p.product_id)}" aria-label="Togli il ricambio" class="shrink-0 w-9 h-9 rounded-lg text-graphite-400 text-xl leading-none">×</button>
+      </div>`;
+    })
+    .join('');
+  $('int-new-ricambi-add-label').textContent = draft.ricambi.length ? 'Aggiungi o modifica ricambi' : 'Aggiungi ricambio';
+}
+
+let liveTimer = null;
+async function refreshNewStock() {
+  if (!draft.ricambi.length || els.newModal.classList.contains('hidden')) return;
+  await loadStock(draft.ricambi.map((p) => p.product_id), { force: true });
+  paintRicambiNew();
+}
+function startNewLive() {
+  clearInterval(liveTimer);
+  liveTimer = setInterval(() => {
+    if (els.newModal.classList.contains('hidden')) {
+      clearInterval(liveTimer);
+      return;
+    }
+    refreshNewStock();
+  }, 20000);
 }
 let wirePhotoNew = null;
 let opPicker = null;
@@ -116,6 +178,7 @@ function clearDraft() {
   draft.fotoUrl = '';
   draft.fatto = false;
   draft.operatori = [];
+  draft.ricambi = [];
   rapidiOpen = false;
   opPicker?.close();
 }
@@ -126,6 +189,8 @@ export async function openNew() {
   opPicker?.close();
   paintNew();
   openOverlay(els.newModal);
+  startNewLive();
+  refreshNewStock(); // una bozza con ricambi già scelti: giacenza aggiornata subito
   // Interventi rapidi e operatori in memoria: si caricano (una volta) e compaiono come scelte
   await Promise.all([ensureRapidi(), ensureOperatori()]);
   paintNew({ keepText: true });
@@ -238,6 +303,10 @@ function paintNew({ keepText = false } = {}) {
   $('int-step-dettagli').classList.toggle('hidden', draft.fatto);
   $('int-step-dettagli').dataset.locked = String(!hasMacc);
   $('int-step-operatori').dataset.locked = String(!hasMacc);
+  // Il ricambio necessario si prevede solo per gli interventi da effettuare (per quelli già effettuati si chiede dopo, come sempre)
+  $('int-step-ricambi').classList.toggle('hidden', draft.fatto);
+  $('int-step-ricambi').dataset.locked = String(!hasMacc);
+  paintRicambiNew();
   $('int-new-operatore-label').innerHTML = operatoriLabelHtml(draft.fatto);
   if (document.activeElement !== els.newDettagli) els.newDettagli.value = draft.dettagli;
 
@@ -254,7 +323,7 @@ function paintNew({ keepText = false } = {}) {
 
   const valid = hasMacc && draft.desc.trim().length > 0;
   els.newSave.disabled = !valid;
-  const dirty = !!(draft.linea || draft.macchina || draft.desc || draft.dettagli || draft.foto || draft.operatori.length);
+  const dirty = !!(draft.linea || draft.macchina || draft.desc || draft.dettagli || draft.foto || draft.operatori.length || draft.ricambi.length);
   els.newReset.classList.toggle('hidden', !dirty);
 }
 
@@ -275,6 +344,7 @@ async function saveNew() {
       foto: draft.foto,
       authorName: authorName(),
       operatori: draft.operatori,
+      ricambiPrevisti: draft.fatto ? [] : draft.ricambi,
     });
     state.open.unshift(row);
     clearDraft();

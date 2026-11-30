@@ -10,7 +10,8 @@
 import { $ } from './interventi-shared.js';
 import { CATEGORY_LABELS, escapeHtml, shelfLabel } from '../magazzino/products-shared.js';
 import { CATEGORY_BADGE_CLASSES } from '../movimenti/scanner-shared.js';
-import { adjustCachedProductQuantity, bumpProductsVersion, getProductLocations, listProducts, processTransaction, searchCachedProducts } from '../../data/supabase.js';
+import { adjustCachedProductQuantity, bumpProductsVersion, getProductById, getProductLocations, listProducts, processTransaction, searchCachedProducts } from '../../data/supabase.js';
+import { rememberStock } from './interventi-previsti.js';
 import { enqueueTransaction, isNetworkError } from '../../core/offline-queue.js';
 import { closeOverlay, enableSheetDrag, modalCloseMs, openOverlay } from '../../shared/ui-utils.js';
 import { listPuntiSuggeriti, normPunto } from '../magazzino/punti-utilizzo.js';
@@ -110,11 +111,12 @@ export function initRicambiSheet() {
  * Apre il foglio e risolve con l'elenco scelto: [{ product, quantita, locationId }] (anche vuoto),
  * oppure null se si chiude senza confermare.
  */
-export function pickRicambi({ context = '', emptyLabel = 'Continua senza ricambi', emptyNote = '', linea = null, macchina = null, titolo = '' } = {}) {
+export function pickRicambi({ context = '', emptyLabel = 'Continua senza ricambi', emptyNote = '', linea = null, macchina = null, titolo = '', plan = false, initial = [] } = {}) {
   return new Promise((resolve) => {
     if (sheet) finish(null);
     // linea, macchina e titolo dell'intervento servono ai cuscinetti per proporre il punto di utilizzo
-    sheet = { resolve, items: [], emptyLabel, emptyNote, linea, macchina, titolo };
+    // plan: i ricambi si PREVEDONO (non si prelevano): niente scaffale né punto di utilizzo, si confronta la giacenza totale
+    sheet = { resolve, items: [], emptyLabel, emptyNote, linea, macchina, titolo, plan };
     els.search.value = '';
     els.footer.classList.remove('hidden');
     els.results.classList.add('hidden');
@@ -122,7 +124,22 @@ export function pickRicambi({ context = '', emptyLabel = 'Continua senza ricambi
     els.context.textContent = context;
     paintSelected();
     openOverlay(els.modal);
+    if (initial.length) prefill(sheet, initial);
   });
+}
+
+/** Articoli già scelti (ricambi previsti dell'intervento): si leggono aggiornati e compaiono già nell'elenco con la loro quantità */
+async function prefill(s, initial) {
+  for (const it of initial) {
+    try {
+      const product = await getProductById(it.product_id);
+      if (sheet !== s) return; // foglio chiuso nel frattempo
+      pushItem(product, Math.max(1, Number(it.quantita) || 1));
+    } catch (err) {
+      console.warn('Ricambio previsto non più disponibile in archivio.', err);
+    }
+  }
+  if (sheet === s) paintSelected();
 }
 
 function finish(result) {
@@ -233,15 +250,7 @@ export function puntoDaTitolo(titolo) {
 
 function addItem(product) {
   if (!sheet || sheet.items.some((it) => it.product.id === product.id)) return;
-  const locs = getProductLocations(product);
-  sheet.items.push({
-    product,
-    qty: 1,
-    locationId: locs.length > 1 ? null : locs[0]?.id ?? null,
-    punto: product.categoria === 'cuscinetti' ? puntoDaTitolo(sheet.titolo) : '', // solo cuscinetti: proposto dal titolo, modificabile
-    puntoTouched: false,
-    puntiSuggeriti: [],
-  });
+  pushItem(product, 1);
   feedback.presetPick();
   els.search.value = '';
   els.search.blur(); // chiude la tastiera e fa tornare il pulsante di conferma
@@ -250,11 +259,25 @@ function addItem(product) {
   paintSelected();
 }
 
+function pushItem(product, qty) {
+  if (!sheet || sheet.items.some((it) => it.product.id === product.id)) return;
+  rememberStock(product.id, product.quantita_disponibile);
+  const locs = getProductLocations(product);
+  sheet.items.push({
+    product,
+    qty,
+    locationId: locs.length > 1 ? null : locs[0]?.id ?? null,
+    punto: product.categoria === 'cuscinetti' ? puntoDaTitolo(sheet.titolo) : '', // solo cuscinetti: proposto dal titolo, modificabile
+    puntoTouched: false,
+    puntiSuggeriti: [],
+  });
+}
+
 // ---- ricambi scelti ----
 /** Giacenza su cui confrontare la quantità: dello scaffale scelto se ce n'è più d'uno, altrimenti dell'articolo */
 function stockFor(it) {
   const locs = getProductLocations(it.product);
-  if (locs.length > 1) {
+  if (locs.length > 1 && !sheet?.plan) {
     const chosen = locs.find((l) => l.id === it.locationId);
     return chosen ? Number(chosen.quantita) || 0 : null; // null = scaffale da scegliere
   }
@@ -265,6 +288,7 @@ function afterInfo(it) {
   const stock = stockFor(it);
   if (stock === null) return { text: 'Scegli lo scaffale', warn: false };
   const after = stock - it.qty;
+  if (sheet?.plan) return after < 0 ? { text: `Non basta: disponibili ${stock}`, warn: true } : { text: `Disponibili ${stock} · bastano`, warn: false };
   return after < 0 ? { text: `Non basta: disponibili ${stock}`, warn: true } : { text: `Giacenza dopo: ↓ ${after} (−${it.qty})`, warn: false };
 }
 
@@ -280,7 +304,7 @@ function paintSelected() {
 
 function paintFooter() {
   const n = sheet?.items.length || 0;
-  els.save.querySelector('[data-label]').textContent = n ? `Conferma ricambi (${n})` : sheet?.emptyLabel || 'Continua senza ricambi';
+  els.save.querySelector('[data-label]').textContent = n ? (sheet?.plan ? `Aggiungi all'intervento (${n})` : `Conferma ricambi (${n})`) : sheet?.emptyLabel || 'Continua senza ricambi';
   els.note.textContent = sheet?.emptyNote || '';
   els.note.classList.toggle('hidden', n > 0 || !sheet?.emptyNote);
 }
@@ -288,7 +312,7 @@ function paintFooter() {
 function buildCard(it, idx) {
   const p = it.product;
   const locs = getProductLocations(p);
-  const multiple = locs.length > 1;
+  const multiple = locs.length > 1 && !sheet.plan; // prevedendo un ricambio non serve scegliere lo scaffale
   const desc = descOf(p);
   const card = document.createElement('div');
   card.className = 'card-plate rounded-xl p-3.5';
@@ -306,7 +330,7 @@ function buildCard(it, idx) {
       <button type="button" data-remove aria-label="Togli il ricambio" class="press-spring shrink-0 w-10 h-10 -mt-1.5 -mr-1.5 rounded-lg text-graphite-400 hover:text-rose-700 flex items-center justify-center transition-colors"><i data-lucide="trash-2" class="w-5 h-5" stroke-width="2"></i></button>
     </div>
     ${multiple ? '<p class="text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mt-3 mb-1.5">Da quale scaffale?</p><div data-shelves class="grid grid-cols-2 gap-2"></div>' : ''}
-    ${p.categoria === 'cuscinetti' ? `
+    ${p.categoria === 'cuscinetti' && !sheet.plan ? `
     <div data-punto-box class="mt-3">
       <label class="block text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 mb-1.5">Punto di utilizzo</label>
       <input data-punto type="text" maxlength="120" autocomplete="off" placeholder="Dove viene montato" class="w-full rounded-lg bg-graphite-800 border border-graphite-700 px-3.5 py-2.5 text-sm focus:border-amber-400 outline-none transition-colors" />
@@ -344,7 +368,7 @@ function buildCard(it, idx) {
       wrap.appendChild(b);
     });
   }
-  if (p.categoria === 'cuscinetti') wirePunto(card, it);
+  if (p.categoria === 'cuscinetti' && !sheet.plan) wirePunto(card, it);
   card.querySelectorAll('[data-step]').forEach((b) =>
     b.addEventListener('click', () => {
       feedback.focusTap();
@@ -434,6 +458,11 @@ function refreshCard(card, it) {
 
 function confirmSheet() {
   if (!sheet) return;
+  if (sheet.plan) {
+    // Ricambi previsti: nessun controllo su scaffale, punto o giacenza (la disponibilità si vede, ma non blocca: può arrivare merce)
+    finish(sheet.items.map((it) => ({ product: it.product, quantita: it.qty, locationId: null, punto: null })));
+    return;
+  }
   const cards = [...els.selected.children];
   for (const [i, it] of sheet.items.entries()) {
     if (it.product.categoria === 'cuscinetti' && !String(it.punto || '').trim()) {
@@ -467,6 +496,16 @@ function confirmSheet() {
 // ---------------------------------------------------------------
 // REGISTRAZIONE DEI PRELIEVI
 // ---------------------------------------------------------------
+/** Ricambio previsto (salvato sull'intervento prima del prelievo vero e proprio) */
+export const toPlannedRicambio = (sel) => ({
+  product_id: sel.product.id,
+  codice: sel.product.codice_articolo,
+  categoria: sel.product.categoria,
+  descrizione: descOf(sel.product) || null,
+  quantita: sel.quantita,
+  previsto: true,
+});
+
 const toStored = (sel) => {
   const p = sel.product;
   const locs = getProductLocations(p);

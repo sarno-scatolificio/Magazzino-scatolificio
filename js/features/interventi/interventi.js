@@ -16,6 +16,7 @@ import feedback from '../../shared/feedback.js';
 import { initDetailSheet, openDetail, resetDetail } from './interventi-detail.js';
 import { initNewSheet, openNew } from './interventi-new.js';
 import { initRicambiSheet } from './interventi-ricambi.js';
+import { initPrevisti } from './interventi-previsti.js';
 import { initPdfSheet, onExportPdf, onExportTodoPdf } from './interventi-pdf-sheet.js';
 import { initPhotoViewer } from './interventi-photo.js';
 import { getSectionIconUrl, listDistinctMacchine, listMachineEntries } from '../../data/supabase.js';
@@ -94,6 +95,7 @@ export function initInterventi() {
   initNewSheet();
   initRicambiSheet();
   initDetailSheet();
+  initPrevisti();
   initPhotoViewer();
   initPdfSheet();
   paintFilters();

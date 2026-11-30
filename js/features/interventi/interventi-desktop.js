@@ -7,7 +7,7 @@
 // =============================================================
 
 import { els, state } from './interventi-shared.js';
-import { LINEE, dayKey, formatOperatore, keyToDate, lineaLabel, operatoriDi, ricambiDi, ricambiLabel, signedUrls, sortOperatori } from './interventi-data.js';
+import { LINEE, dayKey, formatOperatore, keyToDate, lineaLabel, operatoriDi, ricambiDi, ricambiPrevistiDi, ricambiLabel, signedUrls, sortOperatori } from './interventi-data.js';
 import { escapeHtml } from '../magazzino/products-shared.js';
 import { openDetail } from './interventi-detail.js';
 import { isUnseen, markSeen } from './interventi-unseen.js';
@@ -43,7 +43,7 @@ function cardHtml(r, i) {
   const ops = operatoriDi(r);
   const names = sortOperatori(ops).map(formatOperatore).join(', ');
   const foot = r.stato === 'effettuato' ? `Fatto ${ctx.fmtDateTime(r.esito_at)}${names ? ` · ${names}` : r.esito_by_name ? ` · ${r.esito_by_name}` : ''}` : names ? `Assegnato a ${names}` : `Creato ${ctx.fmtDateTime(r.created_at)}${r.created_by_name ? ` · ${r.created_by_name}` : ''}`;
-  const chips = `${r.rapido_id && r.stato !== 'effettuato' ? '<span class="id-tag id-tag--prog">Programmato</span>' : ''}${r.ricambi_mancanti ? '<span class="id-tag id-tag--warn">Ricambi da indicare</span>' : ''}`;
+  const chips = `${r.rapido_id && r.stato !== 'effettuato' ? '<span class="id-tag id-tag--prog">Programmato</span>' : ''}${r.ricambi_mancanti ? '<span class="id-tag id-tag--warn">Ricambi da indicare</span>' : ''}${r.stato !== 'effettuato' && ricambiPrevistiDi(r).length ? `<span data-prev-chip="${escapeHtml(r.id)}" style="display:none" class="id-tag id-tag--miss"></span>` : ''}`;
   return `<div class="id-card list-item-in${r.id === sel ? ' id-sel' : ''}" data-id="${escapeHtml(r.id)}"${r.id === sel ? ' aria-current="true"' : ''} style="--i:${staggerIndex(Math.min(i, 12))}">
     <div class="id-card-top"><span class="id-card-m"><span class="id-line">${escapeHtml(lineaLabel(r.linea))}</span><b>${escapeHtml(r.macchina)}</b></span><span class="id-chips">${chips}${tag(r)}</span></div>
     <p class="id-card-d">${escapeHtml(r.descrizione)}</p>
@@ -100,7 +100,7 @@ function paintPanel() {
   panel.classList.add('id-panel-in');
   panel.innerHTML = `<p class="id-kicker">Riepilogo</p><h3 class="id-ptitle">${escapeHtml(r.macchina)} <span class="id-line">${escapeHtml(lineaLabel(r.linea))}</span></h3>
     <p class="id-pdesc">${escapeHtml(r.descrizione)}</p><div class="id-chips">${tag(r)}${r.rapido_id ? '<span class="id-tag id-tag--prog">Programmato</span>' : ''}</div>
-    <div class="id-prows">${row('Operatori', names)}${row('Dettagli', r.dettagli)}${row(r.stato === 'sospeso' ? 'Da completare' : 'Note', r.note_esito)}${row('Ricambi', ricambiDi(r).map(ricambiLabel).join(', '))}${row('Creato', `${ctx.fmtDateTime(r.created_at)}${r.created_by_name ? ` · ${r.created_by_name}` : ''}`)}</div>
+    <div class="id-prows">${row('Operatori', names)}${row('Dettagli', r.dettagli)}${row(r.stato === 'sospeso' ? 'Da completare' : 'Note', r.note_esito)}${row('Ricambi', ricambiDi(r).map(ricambiLabel).join(', '))}${r.stato !== 'effettuato' ? row('Ricambi previsti', ricambiPrevistiDi(r).map((p) => `${p.codice} ×${p.quantita}`).join(', ')) : ''}${row('Creato', `${ctx.fmtDateTime(r.created_at)}${r.created_by_name ? ` · ${r.created_by_name}` : ''}`)}</div>
     <img class="id-photo hidden" alt="" data-photo><button type="button" class="id-open" data-act="open">Apri scheda <kbd>Invio</kbd></button>`;
   const path = r.foto_promemoria_path || r.foto_esito_path;
   if (path) {
