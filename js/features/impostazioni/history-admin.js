@@ -6,10 +6,12 @@
 // registro: la giacenza degli articoli non viene ricalcolata.
 // =============================================================
 
-import { listTransactions, deleteTransactions, updateTransaction, listProducts, listProfiles } from '../../data/supabase.js';
+import { listTransactions, deleteTransactions, updateTransaction, listProducts, listProfiles, listMachineEntries } from '../../data/supabase.js';
 import { toastSuccess, toastError } from '../../shared/toast.js';
 import { staggerIndex, emptyStateHtml, setButtonBusy, openOverlay, closeOverlay, animatePanelHeight, enableSheetDrag, modalCloseMs } from '../../shared/ui-utils.js';
 import { openPicker } from '../../shared/picker.js';
+import { openTestaPicker } from '../../shared/testa-picker.js';
+import { formatTeste, macchineConTeste, paramTeste, puntiDiMovimento, torriDi, unaPerTesta } from '../magazzino/testa-macchine.js';
 import { confirmDialog } from '../../shared/ui-modal.js';
 import feedback from '../../shared/feedback.js';
 import { loadIdlePanel } from '../movimenti/scanner.js';
@@ -157,6 +159,11 @@ function textInput(role, value, extra = '') {
   return `<input data-f="${role}" data-no-clear type="text" autocomplete="off" value="${escapeHtml(value || '')}" class="${FIELD} ${extra}" />`;
 }
 
+const testeLabel = (punti) => {
+  const t = formatTeste(null, punti?.length ? punti.map((p) => ({ torre: p.torre || '', testa: p.testa, pos: p.pos || null })) : null);
+  return t ? `${t.label}: ${t.value}` : 'Nessuna testa';
+};
+
 function openEditSheet(h) {
   const draft = {
     tipo: h.tipo,
@@ -164,6 +171,9 @@ function openEditSheet(h) {
     productLabel: h.products?.codice_articolo || '—',
     user_id: h.user_id,
     userLabel: h.profiles?.full_name || 'Utente',
+    punti: puntiDiMovimento(h), // teste del prelievo (si possono cambiare, aggiungere o togliere)
+    puntiChanged: false,
+    torri: null, // torri del macchinario (si leggono quando serve il selettore)
   };
   const overlay = document.createElement('div');
   overlay.className = 'modal-overlay hidden fixed inset-0 z-[93] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-0 sm:px-4';
@@ -190,6 +200,7 @@ function openEditSheet(h) {
           ${fieldBlock('Linea', textInput('linea', h.linea))}
           ${fieldBlock('Macchinario', textInput('macchinario', h.macchinario))}
         </div>
+        <div data-role="teste-wrap">${fieldBlock('Teste', `<div class="flex gap-2">${pickerBtn('teste', testeLabel(draft.punti)).replace('<button', '<button style="flex:1"')}<button type="button" data-act="teste-clear" aria-label="Togli le teste" class="shrink-0 rounded-lg border border-graphite-700 px-3 text-xs font-display font-semibold uppercase tracking-wide text-graphite-400 min-h-[44px]">Togli</button></div>`)}</div>
         ${fieldBlock('Scaffale', textInput('locazione', h.locazione))}
         ${fieldBlock('Note', textInput('note', h.note))}
         <p class="text-xs text-graphite-500">La correzione riguarda solo il registro: la giacenza dell'articolo non cambia.</p>
@@ -212,6 +223,12 @@ function openEditSheet(h) {
   const paintTipo = () =>
     overlay.querySelectorAll('[data-tipo]').forEach((b) => b.classList.toggle('history-tab-active', b.dataset.tipo === draft.tipo));
   paintTipo();
+  // Le teste hanno senso solo nel prelievo
+  const paintTeste = () => {
+    overlay.querySelector('[data-role="teste-wrap"]').classList.toggle('hidden', draft.tipo !== 'prelievo');
+    overlay.querySelector('[data-pick="teste"] [data-val]').textContent = testeLabel(draft.punti);
+  };
+  paintTeste();
 
   let closed = false;
   const cleanup = () => {
@@ -231,6 +248,7 @@ function openEditSheet(h) {
     b.addEventListener('click', () => {
       draft.tipo = b.dataset.tipo;
       paintTipo();
+      paintTeste();
     })
   );
 
@@ -269,6 +287,53 @@ function openEditSheet(h) {
     btn.querySelector('[data-val]').textContent = draft.userLabel;
   });
 
+  // Macchinario con teste: quello scritto nel campo, altrimenti si ricava dalla linea (se più d'uno si sceglie)
+  const resolveMachine = async () => {
+    const entries = await listMachineEntries();
+    const nome = f('macchinario').value.trim().toLowerCase();
+    const conTeste = entries.map((m) => ({ nome: m.nome, torri: torriDi(m) })).filter((m) => m.torri.length > 0);
+    let cand = nome ? conTeste.filter((m) => m.nome.toLowerCase() === nome) : [];
+    if (!cand.length) cand = macchineConTeste(f('linea').value.trim(), entries);
+    if (!cand.length && draft.punti.length) cand = conTeste; // movimento con teste ma linea/macchinario non riconoscibili: si sceglie fra quelli con teste
+    if (!cand.length) throw new Error('Nessun macchinario con teste per questa linea: indica prima il macchinario (es. TASI-TEST).');
+    if (cand.length === 1) return cand[0];
+    const picked = await openPicker({ title: 'Macchinario con teste', options: cand.map((c) => c.nome), keepOrder: true, currentValue: f('macchinario').value.trim() });
+    return picked ? cand.find((c) => c.nome === picked) || null : null;
+  };
+
+  overlay.querySelector('[data-pick="teste"]').addEventListener('click', async () => {
+    showErr('');
+    const qtyNow = Math.max(1, parseInt(f('quantita').value, 10) || 1);
+    try {
+      const machine = await resolveMachine();
+      if (!machine) return;
+      const res = await openTestaPicker({
+        machine: machine.nome,
+        torri: machine.torri,
+        selected: draft.punti,
+        quantita: qtyNow,
+        posizione: null,
+        unaPerTesta: unaPerTesta({ codice_articolo: draft.productLabel }),
+      });
+      if (res === null) return; // annullato
+      draft.punti = res.punti;
+      draft.torri = machine.torri;
+      draft.puntiChanged = true;
+      if (!f('macchinario').value.trim()) f('macchinario').value = machine.nome; // le teste appartengono a un macchinario
+      if (res.quantita !== qtyNow) f('quantita').value = String(res.quantita); // confermata dal selettore: la quantità segue le teste
+      paintTeste();
+    } catch (ex) {
+      console.error(ex);
+      showErr(ex.message || 'Impossibile aprire la scelta delle teste.');
+    }
+  });
+  overlay.querySelector('[data-act="teste-clear"]').addEventListener('click', () => {
+    feedback.tap();
+    draft.punti = [];
+    draft.puntiChanged = true;
+    paintTeste();
+  });
+
   saveBtn.addEventListener('click', async () => {
     showErr('');
     const qty = Number(f('quantita').value);
@@ -292,6 +357,35 @@ function openEditSheet(h) {
       const v = f(k).value.trim() || null;
       if (v !== (h[k] || null)) patch[k] = v;
     });
+    // Teste: solo se sono state toccate (o se il movimento non è più un prelievo). Le piattelle: una per testa; gli altri ricambi: anche più pezzi per testa
+    if (draft.tipo !== 'prelievo' && puntiDiMovimento(h).length) {
+      patch.teste = null;
+      patch.punti_testa = null;
+    } else if (draft.tipo === 'prelievo' && draft.puntiChanged) {
+      if (draft.punti.length) {
+        const strict = unaPerTesta({ codice_articolo: draft.productLabel });
+        if (strict ? draft.punti.length !== qty : draft.punti.length > qty) {
+          showErr(
+            strict
+              ? `Hai scelto ${draft.punti.length} teste ma la quantità è ${qty}: per le piattelle devono essere uguali.`
+              : `Hai scelto ${draft.punti.length} teste ma la quantità è ${qty}: serve almeno un pezzo per testa.`
+          );
+          return;
+        }
+        const { teste, puntiTesta } = paramTeste(draft.punti, draft.torri || [{ nome: '', teste: 0, tipo: 'singola' }]);
+        patch.teste = teste;
+        patch.punti_testa = puntiTesta;
+      } else {
+        patch.teste = null;
+        patch.punti_testa = null;
+      }
+    } else if (draft.tipo === 'prelievo' && puntiDiMovimento(h).length && !draft.puntiChanged) {
+      // teste invariate: se la quantità è scesa sotto il numero di teste lo si segnala invece di salvare un registro incoerente
+      if (qty < puntiDiMovimento(h).length && !unaPerTesta({ codice_articolo: draft.productLabel })) {
+        showErr(`Questo movimento ha ${puntiDiMovimento(h).length} teste: la quantità non può essere ${qty}. Cambia prima le teste.`);
+        return;
+      }
+    }
     if (!Object.keys(patch).length) {
       close();
       return;
