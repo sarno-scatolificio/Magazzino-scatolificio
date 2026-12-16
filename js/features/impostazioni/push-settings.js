@@ -1,6 +1,6 @@
 // =============================================================
 // push-settings.js — Interruttori delle notifiche (Impostazioni → Preferenze)
-//   «Notifiche nuovi interventi» e «Notifiche articoli sotto scorta»
+//   «Notifiche nuovi interventi», «articoli sotto scorta» e «reazioni e commenti»
 // =============================================================
 // Le scelte valgono per questo dispositivo. Il permesso del telefono/browser si chiede la prima volta che se ne
 // accende una (serve un tocco dell'utente).
@@ -23,6 +23,13 @@ const TOGGLES = [
     noteId: 'push-scorta-sub',
     name: 'articoli sotto scorta',
     note: 'Avviso quando un articolo scende sotto la scorta minima. Dalle 22 alle 7 restano in attesa e arrivano dopo le 7 in un solo riepilogo.',
+  },
+  {
+    kind: 'social',
+    toggleId: 'push-social-toggle',
+    noteId: 'push-social-sub',
+    name: 'reazioni e commenti',
+    note: 'Avviso quando un collega reagisce o commenta un tuo movimento o intervento, o una discussione a cui partecipi. Dalle 22 alle 7 non arrivano: li trovi nelle Attività (campanella).',
   },
 ];
 
