@@ -1,5 +1,5 @@
 // =============================================================
-// push.js — Notifiche push del browser (nuovi interventi, articoli sotto scorta)
+// push.js — Notifiche push del browser (nuovi interventi, articoli sotto scorta, reazioni e commenti)
 // =============================================================
 // Questo dispositivo si "abbona" alle notifiche tramite il service worker; l'abbonamento viene salvato sul
 // database dell'app (supabase-push.js) insieme alle due preferenze: «interventi» e «scorta». A inviare le
@@ -14,7 +14,7 @@ import { savePushSubscription, deletePushSubscription } from '../data/supabase.j
 
 // Chiave PUBBLICA (VAPID): non è un segreto. Quella privata sta solo sul server.
 const VAPID_PUBLIC_KEY = 'BCgqoDAvA-tzQJH6DB3joYyTQWWApbo_154_-fXGddatyjb5AfB_je76Ni9aByXEQiokX0g8FPFxEsnxD3VwTiQ';
-const PREFS_KEY = 'magazzino-push-prefs'; // { uid, interventi, scorta }
+const PREFS_KEY = 'magazzino-push-prefs'; // { uid, interventi, scorta, social }
 const LEGACY_KEY = 'magazzino-push-user'; // versione precedente: solo l'id utente (allora c'erano solo gli interventi)
 
 export class PushError extends Error {
@@ -41,15 +41,16 @@ function urlBase64ToUint8Array(base64) {
   return Uint8Array.from(raw, (c) => c.charCodeAt(0));
 }
 
-const none = () => ({ interventi: false, scorta: false });
-const anyOn = (prefs) => prefs.interventi || prefs.scorta;
+const none = () => ({ interventi: false, scorta: false, social: false });
+const anyOn = (prefs) => prefs.interventi || prefs.scorta || prefs.social;
 
 /** Preferenze ricordate su questo dispositivo per questo utente */
 function savedPrefs(uid) {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
-    if (raw && raw.uid === uid) return { interventi: !!raw.interventi, scorta: !!raw.scorta };
-    if (localStorage.getItem(LEGACY_KEY) === uid) return { interventi: true, scorta: false };
+    // «social» (reazioni e commenti) è nato dopo: chi non l'ha mai scelto lo ha attivo, come l'impostazione del database
+    if (raw && raw.uid === uid) return { interventi: !!raw.interventi, scorta: !!raw.scorta, social: raw.social === undefined ? true : !!raw.social };
+    if (localStorage.getItem(LEGACY_KEY) === uid) return { interventi: true, scorta: false, social: true };
   } catch (err) {
     /* memoria locale non leggibile: come se non ci fossero preferenze */
   }
@@ -105,7 +106,7 @@ async function ensureSubscription() {
 }
 
 /**
- * Accende o spegne un tipo di notifica ('interventi' | 'scorta') su questo dispositivo.
+ * Accende o spegne un tipo di notifica ('interventi' | 'scorta' | 'social') su questo dispositivo.
  * Ritorna le preferenze aggiornate. Se si spegne l'ultima, l'abbonamento viene cancellato.
  */
 export async function setPushPref(uid, kind, on) {

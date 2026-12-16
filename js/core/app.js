@@ -20,6 +20,7 @@ import { initManualsBrowser, enterManualsBrowser, resetManualsBrowser } from '..
 import { initHistoryAdmin } from '../features/impostazioni/history-admin.js';
 import { initActivityLog } from '../features/impostazioni/activity-log.js';
 import { initPushSettings, syncPushToggle } from '../features/impostazioni/push-settings.js';
+import { initSocial, startSocial, stopSocial, openSocialTarget, onPushMessage } from '../features/social/social.js';
 import { initPasskeySettings, syncPasskeyToggle } from '../features/impostazioni/passkey-settings.js';
 import { initInterventi, enterInterventi, resetInterventi, setInterventiFab, openInterventoById } from '../features/interventi/interventi.js';
 import { initInterventiRapidi, initOperatori } from '../features/interventi/interventi-rapidi.js';
@@ -83,6 +84,27 @@ function consumePendingSottoScorta() {
   return true;
 }
 
+// Si è toccata una notifica «reazione/commento»: apre la scheda dell'elemento (indirizzo ?social=tipo:id o messaggio del service worker)
+const parseSocial = (v) => {
+  const [type, id] = String(v || '').split(':');
+  return ['movimento', 'intervento'].includes(type) && id ? { type, id } : null;
+};
+let pendingSocial = parseSocial(new URLSearchParams(window.location.search).get('social'));
+
+function consumePendingSocial() {
+  if (!pendingSocial) return false;
+  const { type, id } = pendingSocial;
+  pendingSocial = null;
+  const params = new URLSearchParams(window.location.search);
+  if (params.has('social')) {
+    params.delete('social');
+    const query = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (query ? `?${query}` : ''));
+  }
+  openSocialTarget(type, id, { tab: 'comments' });
+  return true;
+}
+
 /** Apre l'intervento in attesa, se c'è (si usa dopo l'accesso, quando l'app è pronta) */
 function consumePendingIntervento() {
   if (!pendingInterventoId) return false;
@@ -107,6 +129,11 @@ navigator.serviceWorker?.addEventListener('message', (event) => {
   } else if (event.data?.type === 'open-sottoscorta') {
     pendingSottoScorta = true;
     if (ready()) consumePendingSottoScorta();
+  } else if (event.data?.type === 'open-social') {
+    pendingSocial = parseSocial(`${event.data.target}:${event.data.id}`);
+    if (ready()) consumePendingSocial();
+  } else if (event.data?.type === 'social-push') {
+    onPushMessage(); // push arrivata con l'app aperta: si controllano subito i nuovi avvisi
   }
 });
 
@@ -159,6 +186,7 @@ function onAuthed(profile) {
     initHistoryAdmin();
     initActivityLog();
     initPushSettings();
+    initSocial({ openIntervento: openInterventoFromNotification });
     initPasskeySettings();
     initInterventi();
     initUnseenBadge();
@@ -212,16 +240,18 @@ function onAuthed(profile) {
   if (shortcutMode === 'deposito' || shortcutMode === 'prelievo') {
     window.history.replaceState({}, '', window.location.pathname);
     requestAnimationFrame(() => activateMode(shortcutMode));
-  } else if (firstEntry && !pendingInterventoId && !pendingSottoScorta) {
+  } else if (firstEntry && !pendingInterventoId && !pendingSottoScorta && !pendingSocial) {
     playScannerIntro();
   }
 
   // Notifiche nuovi interventi: riallinea l'interruttore e riattiva l'abbonamento di questo utente
   syncPushToggle(profile.id);
+  startSocial(profile); // campanella, avvisi in arrivo, reazioni e commenti
   syncPasskeyToggle(profile);
   // Si è toccata una notifica: dritti all'intervento (senza passare dall'animazione d'ingresso dello Scanner)
   consumePendingIntervento();
   consumePendingSottoScorta();
+  consumePendingSocial();
 }
 
 function onSignedOut() {
@@ -229,6 +259,7 @@ function onSignedOut() {
   // scroll resterebbero attivi sotto la schermata di login (e riapparirebbero
   // al login successivo, magari di un altro utente). Solo se l'app è già
   // stata avviata: al primo caricamento senza sessione non c'è nulla da chiudere.
+  stopSocial(); // niente avvisi, canali o dati dell'utente precedente
   if (modulesInitialized) {
     resetLayers();
     closeAllOverlays();
