@@ -50,6 +50,7 @@ MATE è una PWA web statica: HTML + CSS + JavaScript ES modules nel browser. Bac
 | Layout/stile | `css/style.css` | `css/desktop.css`, classi/markup in `index.html` |
 | Markup o ID di una schermata | `index.html` | modulo feature relativo |
 | Push/notifiche | `js/core/push.js` | `js/data/supabase-push.js`, `supabase/functions/**`, `database/migrazioni/*notifiche*` |
+| Micro social (reazioni, commenti, avvisi) | `js/features/social/social.js` | `social-*.js`, `js/data/supabase-social.js`, `css/social.css`, `supabase/functions/notify-social`, `database/migrazioni/2026-12-15-social-*` |
 | Installazione PWA/cache | `manifest.json` | `service-worker.js`, `index.html`, `assets/icons/` |
 | Tabelle, colonne, indici, vincoli | `database/01-struttura.sql` | migrazioni, `js/data/` |
 | Funzioni RPC | `database/02-funzioni.sql` | chiamate `rpc()` in `js/data/` |
@@ -115,7 +116,8 @@ I moduli `supabase-*.js` sono il punto normale per leggere/scrivere dati. Le sch
 - `supabase-manuals.js`: manuali e relativi dati.
 - `supabase-prestiti.js`: prestiti.
 - `supabase-activity.js`: attività/interventi.
-- `supabase-push.js`: registrazioni push.
+- `supabase-push.js`: registrazioni push (preferenze `interventi`, `scorta`, `social`).
+- `supabase-social.js`: reazioni, commenti, avvisi (inbox) e canali realtime; scrive solo tramite RPC `social_react`/`social_comment`.
 - `supabase-client.js`: unico client/config.
 
 ### `js/features` — logica applicativa
@@ -126,6 +128,8 @@ I file `*-shared.js`, `*-data.js`, `*-list.js`, `*-detail.js`, `*-search.js`, `*
 **Magazzino:** `products.js` orchestra; `products-data.js` gestisce dati/stato; `products-list.js` rendering elenco; `products-detail.js` scheda/modale; `products-table.js` vista tabellare desktop; `products-shared.js` stato/helper condivisi.
 
 **Manuali:** `manuals.js` orchestra visualizzazione PDF; `manuals-data.js` dati/cache; `manuals-browser.js` navigazione catalogo; gli altri `manuals-*.js` gestiscono dettaglio, gruppi, icone, ricerca, riordino, ricambi e apertura esterna; `pdf-cache.js` cache PDF.
+
+**Social (`js/features/social/`):** `social.js` avvio/avvisi in arrivo (realtime + controllo ogni 30 s) e apertura di un elemento da avviso/push (`?social=tipo:id`, messaggio SW `open-social`); `social-config.js` reazioni (chiavi = database + edge function `notify-social`), icone, helper; `social-store.js` riepiloghi in memoria raggruppati in una sola RPC per lista; `social-actions.js` invio reazione (suono, aptico, animazione); `social-bar.js` barra, selettore emoji e indicatore per le liste (`createSocialBar`, `attachSocialMini`); `social-sheet.js` scheda reazioni/commenti riusata ovunque; `social-inbox.js` campanella `#social-bell-btn` e inbox; `social-fx.js` animazioni a schermo intero. Agganci: `movements.js` (`movementRow`), `interventi-detail.js` (`paintSocial`), `interventi-list.js` (`buildRow`). Suoni/aptici in `feedback.js` (`reaction*`, `comment*`). Il realtime richiede `wss://` in `_headers`.
 
 **Interventi:** `interventi.js` ingresso/orchestrazione; `interventi-data.js` costanti e helper di dominio; `interventi-shared.js` stato/DOM condivisi; moduli separati per lista, dettaglio, creazione, foto, ricambi, operatori, interventi rapidi e PDF.
 

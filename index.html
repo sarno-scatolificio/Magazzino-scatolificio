@@ -50,6 +50,7 @@
      alla stessa versione da manuals.js dopo il caricamento. -->
 
 <link rel="stylesheet" href="./css/style.css">
+<link rel="stylesheet" href="./css/social.css">
 <link rel="stylesheet" href="./css/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="bg-graphite-900 text-graphite-100 font-body min-h-screen">
@@ -169,6 +170,10 @@
 
       <div class="hdr-right flex items-center gap-2 shrink-0">
         <span id="user-role-badge" class="ui-label whitespace-nowrap font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">—</span>
+        <button id="social-bell-btn" type="button" aria-label="Attività" class="hit-area-sm w-9 h-9 rounded-lg flex items-center justify-center text-white transition-colors relative">
+          <i data-lucide="bell" class="w-5 h-5" stroke-width="1.8"></i>
+          <span id="social-bell-badge" class="soc-badge" aria-hidden="true"></span>
+        </button>
         <button id="settings-btn" aria-label="Impostazioni" class="hit-area-sm w-9 h-9 rounded-lg flex items-center justify-center text-white transition-colors">
           <!-- La rotazione sta sul contenitore, non sull'icona: le icone vengono ricreate a ogni createIcons() e perderebbero la transizione -->
           <span class="settings-gear flex items-center justify-center"><i data-lucide="settings" class="w-5 h-5" stroke-width="1.8"></i></span>
@@ -1090,6 +1095,17 @@
             <span class="set-text"><span class="set-title font-display">Notifiche articoli sotto scorta</span><span id="push-scorta-sub" class="set-sub">Avviso quando un articolo scende sotto la scorta minima. Dalle 22 alle 7 restano in attesa e arrivano dopo le 7 in un solo riepilogo.</span></span>
             <span class="relative inline-block w-11 h-6 shrink-0">
               <input id="push-scorta-toggle" type="checkbox" class="peer sr-only">
+              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+            </span>
+          </label>
+          </div>
+          <div id="push-social-row">
+          <label class="set-row cursor-pointer select-none">
+            <span class="set-ico"><i data-lucide="message-circle" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
+            <span class="set-text"><span class="set-title font-display">Notifiche reazioni e commenti</span><span id="push-social-sub" class="set-sub">Avviso quando un collega reagisce o commenta un tuo movimento o intervento, o una discussione a cui partecipi. Dalle 22 alle 7 non arrivano: li trovi nelle Attività (campanella).</span></span>
+            <span class="relative inline-block w-11 h-6 shrink-0">
+              <input id="push-social-toggle" type="checkbox" class="peer sr-only">
               <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
               <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
             </span>

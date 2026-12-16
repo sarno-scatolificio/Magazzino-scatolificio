@@ -18,12 +18,13 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v327';
+const CACHE_NAME = 'magazzino-shell-v328';
 const APP_SHELL = [
   './',
   './index.html',
   './css/style.css',
   './css/desktop.css',
+  './css/social.css',
   './js/shared/desktop.js',
   './config/tailwind.config.js',
   './manifest.json',
@@ -98,6 +99,15 @@ const APP_SHELL = [
   './js/features/interventi/interventi-new.js',
   './js/features/interventi/interventi-ricambi.js',
   './js/features/interventi/interventi-previsti.js',
+  './js/features/social/social.js',
+  './js/features/social/social-config.js',
+  './js/features/social/social-store.js',
+  './js/features/social/social-actions.js',
+  './js/features/social/social-bar.js',
+  './js/features/social/social-sheet.js',
+  './js/features/social/social-inbox.js',
+  './js/features/social/social-fx.js',
+  './js/data/supabase-social.js',
   './js/features/interventi/interventi-detail.js',
   './js/features/interventi/interventi-desktop.js',
   './js/features/interventi/interventi-operatori-pick.js',
@@ -147,6 +157,7 @@ const APP_SHELL = [
   './assets/icons/logo-sub.png',
   './assets/icons/badge-scorta.png',
   './assets/icons/badge-intervento.png',
+  './assets/icons/badge-social.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-192-maskable.png',
@@ -268,9 +279,9 @@ function fetchAndCache(request) {
 }
 
 // =============================================================
-// NOTIFICHE PUSH (nuovi interventi da effettuare)
+// NOTIFICHE PUSH (nuovi interventi, articoli sotto scorta, reazioni e commenti)
 // =============================================================
-// Le inviano le edge function «notify-nuovo-intervento» e «notify-sotto-scorta». Il testo arriva già pronto nel
+// Le inviano le edge function «notify-nuovo-intervento», «notify-sotto-scorta» e «notify-social». Il testo arriva già pronto nel
 // messaggio. Toccando una notifica di intervento l'app si apre su quell'intervento; toccando una di articoli sotto
 // scorta si apre sui Movimenti con la scheda «Articoli sotto scorta» aperta.
 
@@ -282,6 +293,28 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   const title = data.title || 'Nuovo intervento da effettuare';
+  if (data.kind === 'social') {
+    // Reazione o commento: con l'app aperta e visibile ci pensa l'app (animazione e suono): niente notifica doppia
+    event.waitUntil(
+      (async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        const visible = windows.filter((c) => c.visibilityState === 'visible' && new URL(c.url).origin === self.location.origin);
+        if (visible.length) {
+          visible.forEach((c) => c.postMessage({ type: 'social-push' }));
+          return;
+        }
+        await self.registration.showNotification(title, {
+          body: data.body || '',
+          icon: './assets/icons/icon-192.png',
+          badge: './assets/icons/badge-social.png',
+          tag: data.tag || undefined,
+          renotify: true, // una nuova reazione sullo stesso elemento suona di nuovo invece di sostituire in silenzio
+          data: { kind: 'social', id: data.id || null, target: data.target || 'movimento', url: data.url || './' },
+        });
+      })()
+    );
+    return;
+  }
   // Icona piccola della notifica (barra di stato e tendina): Android usa solo la forma, in bianco su trasparente.
   // Scatola con il meno per gli articoli sotto scorta, taccuino (lo stesso del pulsante Interventi) per gli interventi.
   const badge = data.kind === 'sotto-scorta' ? './assets/icons/badge-scorta.png' : './assets/icons/badge-intervento.png';
@@ -307,12 +340,13 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windows) {
         if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
           await client.focus();
-          if (kind === 'sotto-scorta') client.postMessage({ type: 'open-sottoscorta' });
+          if (kind === 'social') client.postMessage({ type: 'open-social', target: (event.notification.data || {}).target, id });
+          else if (kind === 'sotto-scorta') client.postMessage({ type: 'open-sottoscorta' });
           else if (id) client.postMessage({ type: 'open-intervento', id });
           return;
         }
       }
-      // App chiusa: si apre con l'intervento indicato nell'indirizzo (?intervento=...)
+      // App chiusa: si apre con l'elemento indicato nell'indirizzo (?intervento=..., ?social=tipo:id)
       await self.clients.openWindow(target);
     })()
   );
