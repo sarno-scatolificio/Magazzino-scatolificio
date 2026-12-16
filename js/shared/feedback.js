@@ -293,6 +293,63 @@ function soundInterventi() {
   noiseBurst({ delayMs: 375, durMs: 14, f0: 1800, q: 1, gain: 0.24, attackMs: 1 });
 }
 
+
+// -----------------------------------------------------------------
+// Micro social: suoni e vibrazioni delle reazioni (usati da feedback.reactionSend / reactionReceive)
+// -----------------------------------------------------------------
+
+/** Vibrazione di ogni reazione: il cuore batte due volte, gli applausi sono tre colpi, il fuoco sale... */
+const REACTION_HAPTICS = {
+  like: [12, 24, 16],
+  fuoco: [8, 14, 12, 14, 18, 14, 30],
+  bravo: [14, 40, 14, 40, 14],
+  chiave: [18, 30, 10],
+  cuore: [22, 60, 22],
+  ride: [10, 20, 10, 20, 10, 20, 10],
+  wow: [30, 40, 12],
+};
+
+/** Suono di una reazione. `vol` = volume relativo (1 = invio, meno per la ricezione), `at` = ritardo in ms */
+function reactionSound(key, vol = 1, at = 0) {
+  const g = (x) => x * vol;
+  switch (key) {
+    case 'fuoco':
+      noiseBurst({ delayMs: at, durMs: 260, f0: 500, f1: 2400, q: 0.7, gain: g(0.1), attackMs: 30 });
+      ping(660, 160, { delayMs: at + 90, gain: g(0.07) });
+      ping(990, 140, { delayMs: at + 150, gain: g(0.05) });
+      break;
+    case 'bravo':
+      for (const d of [0, 95, 190]) {
+        noiseBurst({ delayMs: at + d, durMs: 38, type: 'bandpass', f0: 1700, q: 0.9, gain: g(0.2), attackMs: 1 });
+        noiseBurst({ delayMs: at + d + 12, durMs: 55, type: 'highpass', f0: 3200, gain: g(0.08), attackMs: 1 });
+      }
+      break;
+    case 'chiave':
+      ping(1480, 120, { delayMs: at, gain: g(0.1) });
+      ping(2210, 90, { delayMs: at, gain: g(0.05) });
+      noiseBurst({ delayMs: at + 70, durMs: 30, f0: 1200, q: 1.2, gain: g(0.16), attackMs: 1 });
+      ping(880, 160, { delayMs: at + 70, gain: g(0.07) });
+      break;
+    case 'cuore':
+      ping(196, 130, { delayMs: at, gain: g(0.2) });
+      ping(262, 160, { delayMs: at + 150, gain: g(0.2) });
+      ping(523, 220, { delayMs: at + 160, gain: g(0.05) });
+      break;
+    case 'ride':
+      for (let i = 0; i < 5; i++) tone(i % 2 ? 880 : 660, 55, { type: 'triangle', delayMs: at + i * 70, gain: g(0.09) });
+      break;
+    case 'wow':
+      for (let i = 0; i < 6; i++) tone(380 + i * 95, 45, { type: 'sine', delayMs: at + i * 38, gain: g(0.09) });
+      ping(1046, 220, { delayMs: at + 240, gain: g(0.08) });
+      break;
+    default: // like
+      sequence([
+        [660, 70, at, { type: 'triangle', gain: g(0.1) }],
+        [988, 130, at + 65, { type: 'triangle', gain: g(0.1) }],
+      ]);
+  }
+}
+
 // -----------------------------------------------------------------
 // Eventi di interazione — un nome per ciascuna azione dell'app
 // -----------------------------------------------------------------
@@ -580,6 +637,75 @@ const feedback = {
   filterChange() {
     tone(560, 40, { type: 'sine', gain: 0.06 });
     vibrate(12);
+  },
+
+  // ---- Micro social: reazioni e commenti ----
+
+  /** Si apre il selettore delle reazioni: un «pop» morbido che sale */
+  reactionOpen() {
+    sequence([
+      [520, 45, 0, { type: 'sine', gain: 0.07 }],
+      [780, 60, 40, { type: 'sine', gain: 0.07 }],
+    ]);
+    vibrate(10);
+  },
+
+  /** Reazione inviata: ogni emoji ha il suo suono (sempre breve e gentile) */
+  reactionSend(key) {
+    reactionSound(key, 1);
+    vibrate(REACTION_HAPTICS[key] || [12, 24, 14]);
+  },
+
+  /** Reazione tolta: due note che scendono */
+  reactionRemove() {
+    sequence([
+      [520, 50, 0, { type: 'triangle', gain: 0.07 }],
+      [390, 80, 50, { type: 'triangle', gain: 0.07 }],
+    ]);
+    vibrate(10);
+  },
+
+  /** Reazione ricevuta: un «din» di avviso e poi il suono della reazione, più piano */
+  reactionReceive(key) {
+    ping(1568, 160, { gain: 0.07 });
+    ping(2093, 110, { delayMs: 70, gain: 0.04 });
+    reactionSound(key, 0.75, 150);
+    vibrate([0, 26, 50, 26, 50, 40]);
+  },
+
+  /** Commento inviato: «swish» in salita e tocco finale */
+  commentSend() {
+    noiseBurst({ durMs: 110, f0: 900, f1: 3200, q: 0.8, gain: 0.07, attackMs: 12 });
+    sequence([
+      [784, 55, 70, { type: 'sine', gain: 0.09 }],
+      [1175, 90, 120, { type: 'sine', gain: 0.09 }],
+    ]);
+    vibrate([14, 30, 22]);
+  },
+
+  /** Commento ricevuto: due note piene, come un messaggio che arriva */
+  commentReceive() {
+    sequence([
+      [988, 90, 0, { type: 'sine', gain: 0.1 }],
+      [1319, 150, 100, { type: 'sine', gain: 0.1 }],
+    ]);
+    vibrate([0, 30, 60, 30]);
+  },
+
+  /** Commento eliminato */
+  commentDelete() {
+    noiseBurst({ durMs: 90, f0: 2600, f1: 500, q: 0.9, gain: 0.07, attackMs: 6 });
+    vibrate(14);
+  },
+
+  /** Avvisi segnati come letti: tre note che salgono, pulite */
+  inboxCleared() {
+    sequence([
+      [659, 60, 0, { type: 'sine', gain: 0.08 }],
+      [880, 60, 60, { type: 'sine', gain: 0.08 }],
+      [1175, 110, 120, { type: 'sine', gain: 0.08 }],
+    ]);
+    vibrate([12, 25, 12, 25, 24]);
   },
 };
 
