@@ -64,7 +64,7 @@ export function playSendFx(key, anchor) {
       const dist = rand(150, 380);
       const dx = Math.sin(ang) * dist;
       const dy = -Math.cos(ang) * dist - rand(0, 60);
-      html += `<span class="soc-fx-p" style="left:${x}px;top:${y}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--rot:${rand(-70, 70).toFixed(0)}deg;--s:${rand(0.7, 1.45).toFixed(2)};--dur:${rand(900, 1500).toFixed(0)}ms;--del:${rand(0, 170).toFixed(0)}ms">${def.emoji}</span>`;
+      html += `<span class="soc-fx-p" style="left:${x}px;top:${y}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--rot:${rand(-70, 70).toFixed(0)}deg;--s:${rand(0.5, 1).toFixed(2)};--dur:${rand(900, 1500).toFixed(0)}ms;--del:${rand(0, 170).toFixed(0)}ms">${def.emoji}</span>`;
     }
   }
   wrap.innerHTML = html;
@@ -135,7 +135,7 @@ export function playReceiveFx(n, { onTap } = {}) {
   if (!light) {
     const w = window.innerWidth;
     for (let i = 0; i < 11; i++) {
-      html += `<span class="soc-fx-p soc-fx-p--fall" style="left:${rand(6, w - 30).toFixed(0)}px;top:-40px;--sway:${rand(-34, 34).toFixed(0)}px;--rot:${rand(-50, 50).toFixed(0)}deg;--s:${rand(0.75, 1.3).toFixed(2)};--dur:${rand(1200, 1900).toFixed(0)}ms;--del:${rand(0, 520).toFixed(0)}ms;--fall:${(window.innerHeight * rand(0.45, 0.8)).toFixed(0)}px">${def.emoji}</span>`;
+      html += `<span class="soc-fx-p soc-fx-p--fall" style="left:${rand(6, w - 30).toFixed(0)}px;top:-40px;--sway:${rand(-34, 34).toFixed(0)}px;--rot:${rand(-50, 50).toFixed(0)}deg;--s:${rand(0.55, 0.95).toFixed(2)};--dur:${rand(1200, 1900).toFixed(0)}ms;--del:${rand(0, 520).toFixed(0)}ms;--fall:${(window.innerHeight * rand(0.45, 0.8)).toFixed(0)}px">${def.emoji}</span>`;
     }
   }
   wrap.innerHTML = html;
