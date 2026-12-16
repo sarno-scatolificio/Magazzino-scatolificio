@@ -22,7 +22,7 @@ export function confirmDialog({
   return new Promise((resolve) => {
     const overlay = document.createElement('div');
     overlay.className =
-      'modal-overlay hidden fixed inset-0 z-[95] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-0 sm:px-4';
+      'modal-overlay hidden fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm px-0 sm:px-4';
 
     const card = document.createElement('div');
     card.className = 'modal-panel modal-panel-card w-full sm:max-w-sm bg-graphite-900 border border-graphite-700 rounded-t-2xl sm:rounded-2xl p-5';
