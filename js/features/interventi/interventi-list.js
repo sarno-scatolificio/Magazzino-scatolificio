@@ -3,6 +3,7 @@
 // =============================================================
 // Parte di quello che prima era un unico interventi.js (vedi interventi.js).
 
+import { attachSocialMini } from '../social/social-bar.js';
 import { $, CHIP_RICAMBI, STATO_CHIP, els, state } from './interventi-shared.js';
 import { LINEE, STATI, dayKey, formatOperatore, keyToDate, lineaLabel, listEffettuatiDays, listEffettuatiRange, listOperatori, listRapidi, operatoriDi, ricambiDi, ricambiPrevistiDi, ricambiLabel, signedUrls, sortOperatori } from './interventi-data.js';
 import { emptyStateHtml, groupOpenMs, staggerIndex, syncSegIndicator } from '../../shared/ui-utils.js';
@@ -506,6 +507,7 @@ function buildRow(r, isNew) {
       <p class="ui-note text-graphite-500 mt-1">${escapeHtml(when)}</p>
     </div>
     <img class="int-thumb hidden" alt="" data-thumb>${unseen ? UNSEEN_DOT_HTML : ''}`;
+  attachSocialMini(row.querySelector('.min-w-0'), 'intervento', r.id); // reazioni e commenti ricevuti, se ce ne sono
   row.addEventListener('click', () => {
     if (unseen) {
       unseen = false;

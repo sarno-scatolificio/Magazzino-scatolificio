@@ -18,6 +18,7 @@ import { openPhotoViewer, wirePhoto } from './interventi-photo.js';
 import { markSeen } from './interventi-unseen.js';
 import { pickDateRange } from '../../shared/date-range-modal.js';
 import { pickTime } from '../../shared/time-picker.js';
+import { createSocialBar } from '../social/social-bar.js';
 import { toastError, toastInfo, toastSuccess, toastWarning } from '../../shared/toast.js';
 import { infinitoAPassato } from './verbi-passato.js';
 
@@ -107,6 +108,20 @@ export function initDetailSheet() {
 }
 let wirePhotoDetail = null;
 let opPicker = null;
+let socialBar = null; // micro social: reazioni e commenti sull'intervento (una sola barra, riusata a ogni apertura)
+
+/** Barra reazioni/commenti in fondo alla scheda dell'intervento, riferita all'intervento aperto */
+function paintSocial(row) {
+  if (!socialBar) {
+    socialBar = createSocialBar({ type: 'intervento', id: row.id });
+    socialBar.el.classList.add('soc-bar--card');
+    $('int-detail-photo').insertAdjacentElement('afterend', socialBar.el);
+  }
+  socialBar.setTarget('intervento', row.id, () => ({
+    title: `Intervento · ${row.macchina}`,
+    subtitle: `Annotato ${fmtDateTime(row.created_at)}${row.created_by_name ? ` da ${row.created_by_name}` : ''}`,
+  }));
+}
 
 export async function openDetail(row) {
   markSeen(row); // aperto da qualunque percorso: non è più «nuovo»
@@ -122,6 +137,7 @@ export async function openDetail(row) {
   setDescEditing(false);
   $('int-detail-meta').textContent = `Annotato ${fmtDateTime(row.created_at)}${row.created_by_name ? ` da ${row.created_by_name}` : ''}`;
   $('int-detail-photo').classList.add('hidden');
+  paintSocial(row);
   // L'eliminazione è di chi l'ha creato o dell'Admin (stessa regola del database)
   $('int-detail-delete').classList.toggle('hidden', !(isAdmin() || row.created_by === authState.profile?.id));
   paintDetail();
