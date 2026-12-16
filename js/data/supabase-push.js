@@ -8,9 +8,9 @@ import { supabase } from './supabase-client.js';
 
 /**
  * Registra (o aggiorna) l'abbonamento di questo dispositivo per l'utente collegato.
- * prefs: quali notifiche vuole ricevere su questo dispositivo ({ interventi, scorta }).
+ * prefs: quali notifiche vuole ricevere su questo dispositivo ({ interventi, scorta, social }).
  */
-export async function savePushSubscription(subscription, prefs = { interventi: true, scorta: false }) {
+export async function savePushSubscription(subscription, prefs = { interventi: true, scorta: false, social: true }) {
   const json = subscription.toJSON();
   const { error } = await supabase.rpc('save_push_subscription', {
     p_endpoint: json.endpoint,
@@ -19,6 +19,7 @@ export async function savePushSubscription(subscription, prefs = { interventi: t
     p_user_agent: navigator.userAgent.slice(0, 200),
     p_interventi: !!prefs.interventi,
     p_scorta: !!prefs.scorta,
+    p_social: prefs.social !== false, // reazioni e commenti: attive salvo scelta contraria
   });
   if (error) throw error;
 }

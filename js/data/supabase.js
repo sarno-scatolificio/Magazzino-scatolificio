@@ -18,3 +18,4 @@ export * from './supabase-transactions.js';
 export * from './supabase-activity.js';
 export * from './supabase-push.js';
 export * from './supabase-passkey.js';
+export * from './supabase-social.js';
