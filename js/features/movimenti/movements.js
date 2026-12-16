@@ -6,6 +6,7 @@
 // all'Admin (Impostazioni → Zona pericolosa → history-admin.js).
 // =============================================================
 
+import { createSocialBar } from '../social/social-bar.js';
 import { listTransactions } from '../../data/supabase.js';
 import { toastError } from '../../shared/toast.js';
 import { staggerIndex, emptyStateHtml, openOverlay, closeOverlay, enableSheetDrag, animatePanelHeight, syncSegIndicator } from '../../shared/ui-utils.js';
@@ -178,6 +179,18 @@ export function movementRow(r, i, container = els.list, { compact = false } = {}
     .join('')}</div>${detailRows.length === 0 ? '<p class="ui-note text-graphite-500 pb-3 pl-1">Nessun altro dettaglio.</p>' : ''}`;
   track.appendChild(inner);
 
+  // Micro social: reazioni e commenti sotto ogni movimento. Nell'elenco compatto (ultimi movimenti) la barra sta dentro al dettaglio.
+  const bar = createSocialBar({
+    type: 'movimento',
+    id: r.id,
+    compact,
+    ctx: () => ({
+      title: `${r.tipo === 'deposito' ? 'Deposito' : 'Prelievo'} · ${desc || code || '—'}`,
+      subtitle: `${r.profiles?.full_name || 'Utente'} · ${date.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })} · ${r.tipo === 'deposito' ? '+' : '−'}${r.quantita}`,
+    }),
+  });
+  if (compact) inner.appendChild(bar.el);
+
   head.addEventListener('click', () => {
     const isOpen = track.classList.contains('acc-open');
     openId = isOpen ? null : r.id;
@@ -190,7 +203,8 @@ export function movementRow(r, i, container = els.list, { compact = false } = {}
     }
   });
 
-  wrap.append(head, track);
+  if (compact) wrap.append(head, track);
+  else wrap.append(head, track, bar.el);
   const title = head.querySelector('.mv-title');
   if (title && mvResize) mvResize.observe(title); // calcola se serve lo scorrimento automatico (anche appena l'elenco diventa visibile)
   return wrap;
