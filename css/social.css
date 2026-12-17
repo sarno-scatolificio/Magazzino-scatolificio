@@ -256,3 +256,7 @@
 
 /* barra dentro alla scheda dell'intervento */
 .soc-bar--card { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e3e5e9; }
+
+/* Animazione di invio: l'emoji in volo e, finché non atterra, la reazione nella barra resta nascosta */
+.soc-fx-fly { position: absolute; left: 0; top: 0; line-height: 1; opacity: 0; will-change: transform, opacity; filter: drop-shadow(0 10px 22px rgba(var(--rgb), 0.4)); text-rendering: geometricPrecision; }
+.soc-await .soc-btn-ico, .soc-await .soc-q-emoji { opacity: 0; }
