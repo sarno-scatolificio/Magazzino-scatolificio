@@ -203,7 +203,7 @@
   75% { opacity: 1; }
   100% { opacity: 0; transform: translate(var(--sway), var(--fall)) scale(var(--s)) rotate(var(--rot)); }
 }
-.soc-fx-glow { position: absolute; inset: 0; background: radial-gradient(circle at var(--ox) var(--oy), rgba(var(--rgb), 0.3), rgba(var(--rgb), 0.1) 32%, transparent 62%); opacity: 0; animation: soc-glow 1100ms ease-out both; }
+.soc-fx-glow { position: absolute; inset: 0; background: radial-gradient(circle at var(--ox) var(--oy), rgba(var(--rgb), 0.3), rgba(var(--rgb), 0.1) 32%, transparent 62%); opacity: 0; animation: soc-glow 950ms ease-out both; }
 @keyframes soc-glow { 0% { opacity: 0; transform: scale(0.6); transform-origin: var(--ox) var(--oy); } 25% { opacity: 1; } 100% { opacity: 0; transform: scale(1.25); transform-origin: var(--ox) var(--oy); } }
 .soc-fx-edge { position: absolute; inset: 0 0 auto 0; height: 38vh; background: linear-gradient(to bottom, rgba(var(--rgb), 0.26), transparent); opacity: 0; animation: soc-edge 1500ms ease-out both; }
 @keyframes soc-edge { 0% { opacity: 0; } 20% { opacity: 1; } 100% { opacity: 0; } }
@@ -258,5 +258,6 @@
 .soc-bar--card { margin-top: 10px; padding-top: 6px; border-top: 1px solid #e3e5e9; }
 
 /* Animazione di invio: l'emoji in volo e, finché non atterra, la reazione nella barra resta nascosta */
-.soc-fx-fly { position: absolute; left: 0; top: 0; line-height: 1; opacity: 0; will-change: transform, opacity; filter: drop-shadow(0 10px 22px rgba(var(--rgb), 0.4)); text-rendering: geometricPrecision; }
+/* niente ombra sull'emoji in volo: un filtro viene ritagliato al riquadro dell'elemento e si vedeva un quadrato; l'alone sfumato è .soc-fx-glow */
+.soc-fx-fly { position: absolute; left: 0; top: 0; line-height: 1; opacity: 0; will-change: transform, opacity; text-rendering: geometricPrecision; }
 .soc-await .soc-btn-ico, .soc-await .soc-q-emoji { opacity: 0; }
