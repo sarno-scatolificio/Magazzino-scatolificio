@@ -28,7 +28,7 @@ export function closeReactionPicker() {
 /**
  * Apre il selettore sopra (o sotto, se manca lo spazio) l'elemento indicato.
  * @param {HTMLElement} anchor
- * @param {{ current?: string|null, onPick: (key: string) => void }} opts
+ * @param {{ current?: string|null, onPick: (key: string, fromRect: DOMRect) => void }} opts
  */
 export function openReactionPicker(anchor, { current = null, onPick } = {}) {
   if (picker && picker.anchor === anchor) {
@@ -80,8 +80,9 @@ export function openReactionPicker(anchor, { current = null, onPick } = {}) {
     const btn = e.target.closest('.soc-pick');
     if (!btn) return;
     e.stopPropagation();
+    const rect = btn.querySelector('span')?.getBoundingClientRect() || btn.getBoundingClientRect(); // da qui parte l'animazione
     closeReactionPicker();
-    onPick?.(btn.dataset.key);
+    onPick?.(btn.dataset.key, rect);
   });
   feedback.reactionOpen();
   el.querySelector('.soc-pick.is-current, .soc-pick')?.focus({ preventScroll: true });
@@ -163,7 +164,7 @@ export function createSocialBar({ type, id, ctx = null, compact = false } = {}) 
     e.stopPropagation();
     openReactionPicker(reactBtn, {
       current: getSummary(cur.type, cur.id).mine,
-      onPick: (key) => sendReaction(cur.type, cur.id, key, reactBtn),
+      onPick: (key, rect) => sendReaction(cur.type, cur.id, key, reactBtn, rect),
     });
   });
   sumBtn.addEventListener('click', (e) => {

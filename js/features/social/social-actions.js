@@ -13,10 +13,11 @@ import { playSendFx } from './social-fx.js';
  * @param {'movimento'|'intervento'} type
  * @param {string} id
  * @param {string} key reazione scelta (chiave)
- * @param {HTMLElement|null} anchor elemento da cui parte l'animazione
+ * @param {HTMLElement|null} anchor pulsante dove la reazione «atterra» (barra o riga della scheda)
+ * @param {DOMRect|null} fromRect posizione dell'emoji toccata nel selettore (da lì parte l'animazione)
  * @returns {Promise<boolean>} true se il server ha accettato
  */
-export async function sendReaction(type, id, key, anchor) {
+export async function sendReaction(type, id, key, anchor, fromRect = null) {
   if (navigator.onLine === false) {
     feedback.errorAction();
     toastWarning('Sei offline: le reazioni si inviano solo con la connessione.');
@@ -25,7 +26,7 @@ export async function sendReaction(type, id, key, anchor) {
   const next = getSummary(type, id).mine === key ? null : key;
   if (next) {
     feedback.reactionSend(next);
-    playSendFx(next, anchor);
+    playSendFx(next, anchor, fromRect);
   } else {
     feedback.reactionRemove();
   }

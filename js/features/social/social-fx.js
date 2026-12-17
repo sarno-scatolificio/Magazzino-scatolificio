@@ -42,34 +42,104 @@ function originOf(anchor) {
 }
 
 /**
- * Invio di una reazione: l'emoji esplode a ventaglio dal pulsante, compare grande al centro e un alone
- * del colore della reazione attraversa lo schermo.
+ * Invio di una reazione, in tre tempi:
+ *  1. l'emoji scelta parte dal punto in cui è stata toccata (nel selettore) e si ingrandisce in alto sullo schermo,
+ *     con un alone del suo colore e uno scoppio di emoji;
+ *  2. resta un istante;
+ *  3. si rimpicciolisce e vola fino al punto della barra dove compare la reazione (in basso a sinistra sotto l'elemento).
+ * L'emoji è disegnata grande (120 px) e non viene mai ingrandita oltre la sua dimensione: resta nitida.
+ * @param {string} key reazione
+ * @param {HTMLElement|null} anchor pulsante della barra (o riga della scheda) dove la reazione "atterra"
+ * @param {DOMRect|null} fromRect posizione dell'emoji toccata (se manca, parte dal pulsante)
  */
-export function playSendFx(key, anchor) {
+export function playSendFx(key, anchor, fromRect = null) {
   const def = reactionOf(key);
   if (!def) return;
   const host = getLayer();
-  const { x, y } = originOf(anchor);
+  const light = reduced() || active > 2;
+  const targetEl = anchor?.querySelector?.('.soc-btn-ico, .soc-q-emoji') || anchor || null;
+  const target = originOf(targetEl);
+  const tSize = Math.max(targetEl?.getBoundingClientRect?.().height || 0, 18);
+  const start = fromRect?.width ? { x: fromRect.left + fromRect.width / 2, y: fromRect.top + fromRect.height / 2 } : target;
+  const sSize = Math.max(fromRect?.height || 0, 22);
+  // punto alto dello schermo dove si ingrandisce
+  const peak = { x: window.innerWidth / 2, y: Math.max(window.innerHeight * 0.28, 150) };
+  const BASE = 120; // dimensione di disegno: le scale restano sempre sotto 1
+  const peakScale = 0.85;
+
+  // La reazione nella barra compare solo quando l'emoji è atterrata
+  anchor?.classList.add('soc-await');
+  let landed = false;
+  const land = () => {
+    if (landed) return;
+    landed = true;
+    anchor?.classList.remove('soc-await');
+    if (targetEl) {
+      targetEl.classList.remove('soc-bump');
+      void targetEl.offsetWidth;
+      targetEl.classList.add('soc-bump');
+    }
+  };
+
   const wrap = document.createElement('div');
   wrap.className = 'soc-fx soc-fx--send';
   wrap.style.setProperty('--rgb', def.rgb);
-  const light = reduced() || active > 2;
-
-  let html = `<span class="soc-fx-glow" style="--ox:${x}px;--oy:${y}px"></span><span class="soc-fx-big" data-key="${def.key}">${def.emoji}</span>`;
+  let html = `<span class="soc-fx-glow" style="--ox:${peak.x}px;--oy:${peak.y}px;animation-delay:200ms"></span>`;
   if (!light) {
-    const n = 13;
+    const n = 12;
     for (let i = 0; i < n; i++) {
-      // ventaglio verso l'alto: angoli da -75° a +75° rispetto alla verticale, con un po' di disordine
-      const ang = ((i / (n - 1)) * 150 - 75 + rand(-9, 9)) * (Math.PI / 180);
-      const dist = rand(150, 380);
-      const dx = Math.sin(ang) * dist;
-      const dy = -Math.cos(ang) * dist - rand(0, 60);
-      html += `<span class="soc-fx-p" style="left:${x}px;top:${y}px;--dx:${dx.toFixed(0)}px;--dy:${dy.toFixed(0)}px;--rot:${rand(-70, 70).toFixed(0)}deg;--s:${rand(0.5, 1).toFixed(2)};--dur:${rand(900, 1500).toFixed(0)}ms;--del:${rand(0, 170).toFixed(0)}ms">${def.emoji}</span>`;
+      // scoppio a ventaglio dal punto in alto, mentre l'emoji è ingrandita
+      const ang = ((i / (n - 1)) * 300 - 150 + rand(-10, 10)) * (Math.PI / 180);
+      const dist = rand(90, 230);
+      html += `<span class="soc-fx-p" style="left:${peak.x}px;top:${peak.y}px;--dx:${(Math.sin(ang) * dist).toFixed(0)}px;--dy:${(-Math.cos(ang) * dist).toFixed(0)}px;--rot:${rand(-70, 70).toFixed(0)}deg;--s:${rand(0.5, 1).toFixed(2)};--dur:${rand(800, 1200).toFixed(0)}ms;--del:${(260 + rand(0, 140)).toFixed(0)}ms">${def.emoji}</span>`;
     }
   }
   wrap.innerHTML = html;
+  const fly = document.createElement('span');
+  fly.className = 'soc-fx-fly';
+  fly.textContent = def.emoji;
+  fly.style.fontSize = `${BASE}px`;
+  wrap.appendChild(fly);
   host.appendChild(wrap);
-  track(wrap, 1900);
+
+  const T = (p, s, r = 0) => `translate(${p.x}px, ${p.y}px) translate(-50%, -50%) scale(${s}) rotate(${r}deg)`;
+  let anim;
+  if (reduced()) {
+    anim = fly.animate(
+      [
+        { opacity: 0, transform: T(peak, 0.7) },
+        { opacity: 1, transform: T(peak, 0.7), offset: 0.25 },
+        { opacity: 1, transform: T(peak, 0.7), offset: 0.75 },
+        { opacity: 0, transform: T(peak, 0.7) },
+      ],
+      { duration: 800, fill: 'forwards' }
+    );
+  } else {
+    anim = fly.animate(
+      [
+        { opacity: 0, transform: T(start, sSize / BASE, 0), easing: 'cubic-bezier(0.2, 0.9, 0.3, 1.15)' },
+        { opacity: 1, transform: T(peak, peakScale, -10), offset: 0.3, easing: 'ease-in-out' },
+        { opacity: 1, transform: T(peak, peakScale * 0.97, 8), offset: 0.5, easing: 'ease-in-out' },
+        { opacity: 1, transform: T(peak, peakScale, 0), offset: 0.58, easing: 'cubic-bezier(0.5, 0, 0.25, 1)' },
+        { opacity: 1, transform: T(target, tSize / BASE, 0), offset: 0.97 },
+        { opacity: 0, transform: T(target, tSize / BASE, 0) },
+      ],
+      { duration: 1700, fill: 'forwards' }
+    );
+  }
+  anim.addEventListener('finish', () => {
+    land();
+    wrap.remove();
+  });
+  // la reazione compare nella barra appena prima della dissolvenza dell'emoji in volo
+  setTimeout(land, reduced() ? 300 : 1650);
+  // sicurezza: la reazione nella barra non resta mai nascosta e il livello non resta mai a schermo
+  setTimeout(() => {
+    land();
+    wrap.remove();
+  }, 2400);
+  active += 1;
+  setTimeout(() => (active = Math.max(0, active - 1)), 1800);
 }
 
 /** Pillola dell'avviso (reazione o commento ricevuti): scende dall'alto, si può toccare per aprire l'elemento */
