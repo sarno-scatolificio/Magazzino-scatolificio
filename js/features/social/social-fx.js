@@ -62,8 +62,8 @@ export function playSendFx(key, anchor, fromRect = null) {
   const tSize = Math.max(targetEl?.getBoundingClientRect?.().height || 0, 18);
   const start = fromRect?.width ? { x: fromRect.left + fromRect.width / 2, y: fromRect.top + fromRect.height / 2 } : target;
   const sSize = Math.max(fromRect?.height || 0, 22);
-  // L'emoji si ingrandisce poco sopra il punto in cui è stata toccata (resta vicina alla posizione di partenza)
-  const peak = { x: Math.max(44, Math.min(start.x, window.innerWidth - 44)), y: Math.max(start.y - 105, 70) };
+  // L'emoji si ingrandisce appena sopra il punto in cui è stata toccata (nel selettore, a ridosso della barra) e da lì scende
+  const peak = { x: Math.max(44, Math.min(start.x, window.innerWidth - 44)), y: Math.max(start.y - 34, 70) };
   const BASE = 120; // dimensione di disegno: le scale restano sempre sotto 1
   const peakScale = 0.42; // zoom contenuto
 
@@ -84,7 +84,8 @@ export function playSendFx(key, anchor, fromRect = null) {
   const wrap = document.createElement('div');
   wrap.className = 'soc-fx soc-fx--send';
   wrap.style.setProperty('--rgb', def.rgb);
-  let html = `<span class="soc-fx-glow" style="--ox:${peak.x}px;--oy:${peak.y}px;animation-delay:100ms"></span>`;
+  // nessun alone a schermo intero: allargandosi mostrava i bordi di un rettangolo colorato
+  let html = '';
   if (!light) {
     const n = 12;
     for (let i = 0; i < n; i++) {
