@@ -1,0 +1,11 @@
+-- =============================================================
+-- Micro social: destinatari degli avvisi
+--   • Admin: ricevono TUTTE le reazioni e i commenti, anche su movimenti/interventi fatti da altri.
+--   • Utenti (user): ricevono solo ciò che riguarda i PROPRI movimenti e interventi
+--     (non più gli avvisi sulle discussioni a cui hanno solo partecipato).
+-- Chi reagisce o commenta non riceve mai il proprio avviso. Già applicata al database dall'assistente il 18/12/2026.
+-- Sostituisce le funzioni social_react() e social_comment() della migrazione 2026-12-15-social-reaction-commenti.sql:
+-- se si ripete l'installazione da zero, eseguire questa DOPO l'altra.
+-- Il testo delle due funzioni è identico a quello già in uso nel database (cambia solo il ciclo dei destinatari):
+--   destinatari = proprietari dell'elemento  UNION  profili con role = 'admin',  escluso l'autore dell'azione.
+-- =============================================================
