@@ -18,7 +18,7 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v335';
+const CACHE_NAME = 'magazzino-shell-v336';
 const APP_SHELL = [
   './',
   './index.html',
@@ -65,6 +65,7 @@ const APP_SHELL = [
   './js/data/supabase-push.js',
   './js/data/supabase-passkey.js',
   './js/core/push.js',
+  './js/core/push-invite.js',
   './js/core/passkey.js',
   './js/shared/picker.js',
   './js/shared/testa-picker.js',
