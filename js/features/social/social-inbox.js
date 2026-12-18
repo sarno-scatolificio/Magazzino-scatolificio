@@ -133,7 +133,7 @@ function render() {
         ? `<span class="soc-n-lead" style="--rgb:${def?.rgb || '47, 79, 146'}"><span>${emojiOf(n.reaction)}</span></span>`
         : `<span class="soc-n-lead soc-n-lead--comm">${svgIcon('message', 19)}</span>`;
       const text = isReaction
-        ? `<b>${who}</b> ha reagito al tuo elemento`
+        ? `<b>${who}</b> ha reagito`
         : `<b>${who}</b> ha commentato: <span class="soc-n-quote">“${escapeHtml(n.snippet || '')}”</span>`;
       return `<li><button type="button" class="soc-n${n.read_at ? '' : ' is-unread'}" data-nid="${escapeHtml(n.id)}" style="--i:${Math.min(i, 8)}">
         ${lead}
