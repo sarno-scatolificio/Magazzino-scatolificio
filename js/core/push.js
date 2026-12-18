@@ -67,6 +67,11 @@ function storePrefs(uid, prefs) {
   }
 }
 
+/** true se su questo dispositivo questo utente ha già almeno un tipo di notifica attivo */
+export function pushPrefsOn(uid) {
+  return anyOn(savedPrefs(uid));
+}
+
 /** Service worker pronto (con un tempo massimo: se non è registrato non si resta in attesa all'infinito) */
 async function getRegistration() {
   const reg = await Promise.race([
@@ -115,6 +120,19 @@ export async function setPushPref(uid, kind, on) {
     await disablePush();
     return next;
   }
+  const subscription = await ensureSubscription();
+  try {
+    await savePushSubscription(subscription, next);
+  } catch (err) {
+    throw new PushError('server', err);
+  }
+  storePrefs(uid, next);
+  return next;
+}
+
+/** Accende tutti i tipi di notifica insieme (un solo permesso e un solo salvataggio). Serve un tocco dell'utente. */
+export async function enableAllPush(uid) {
+  const next = { interventi: true, scorta: true, social: true };
   const subscription = await ensureSubscription();
   try {
     await savePushSubscription(subscription, next);

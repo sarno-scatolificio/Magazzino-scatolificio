@@ -20,6 +20,7 @@ import { initManualsBrowser, enterManualsBrowser, resetManualsBrowser } from '..
 import { initHistoryAdmin } from '../features/impostazioni/history-admin.js';
 import { initActivityLog } from '../features/impostazioni/activity-log.js';
 import { initPushSettings, syncPushToggle } from '../features/impostazioni/push-settings.js';
+import { maybeInviteToPush } from './push-invite.js';
 import { initSocial, startSocial, stopSocial, openSocialTarget, onPushMessage } from '../features/social/social.js';
 import { initPasskeySettings, syncPasskeyToggle } from '../features/impostazioni/passkey-settings.js';
 import { initInterventi, enterInterventi, resetInterventi, setInterventiFab, openInterventoById } from '../features/interventi/interventi.js';
@@ -246,6 +247,7 @@ function onAuthed(profile) {
 
   // Notifiche nuovi interventi: riallinea l'interruttore e riattiva l'abbonamento di questo utente
   syncPushToggle(profile.id);
+  maybeInviteToPush(profile.id); // invito unico ad attivare le notifiche, solo se non sono già attive
   startSocial(profile); // campanella, avvisi in arrivo, reazioni e commenti
   syncPasskeyToggle(profile);
   // Si è toccata una notifica: dritti all'intervento (senza passare dall'animazione d'ingresso dello Scanner)
