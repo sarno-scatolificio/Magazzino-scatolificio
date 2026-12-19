@@ -1,7 +1,9 @@
 // =============================================================
 // interventi-desktop.js — Interventi su desktop (≥1024px)
-//   Da fare:    elenco per stato + pannello di riepilogo a destra (schermata A)
+//   Da fare:    elenco + pannello di riepilogo a destra (schermata A)
 //   Effettuati: calendario del mese + elenco del giorno scelto (schermata D)
+//   Gli elenchi sono raggruppati come su smartphone: prima per linea (sezione che si chiude con un clic),
+//   poi per macchina nell'ordine scelto dall'admin.
 // Disegna solo: i dati, i filtri e i flussi (scheda/modale, giorno scelto) sono quelli di sempre.
 // Tastiera: ↑ ↓ scorrono · Invio apre la scheda · ← → giorno prima/dopo (Effettuati)
 // =============================================================
@@ -20,7 +22,9 @@ export const isDesktopInterventi = () => MQ.matches;
 export const bindDesktopChange = (cb) => MQ.addEventListener('change', cb);
 
 let ctx = null;
-let rows = [];
+let rows = []; // interventi nell'ordine in cui compaiono (serve alla tastiera ↑ ↓)
+let groups = [];
+const closed = new Set(); // linee chiuse con un clic (chiave «scheda|linea»); di default sono tutte aperte
 let sel = null;
 let calMonth = null;
 let lastDay = '';
@@ -30,24 +34,62 @@ const STATO = { da_effettuare: ['da', 'Da effettuare'], sospeso: ['co', 'Da comp
 const tag = (r) => `<span class="id-tag id-tag--${STATO[r.stato]?.[0] || 'da'}">${STATO[r.stato]?.[1] || ''}</span>`;
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-function sortOpen(list) {
-  const lineaIdx = (v) => LINEE.findIndex((l) => l.value === v) + 1 || 99;
+const lineaIdx = (v) => LINEE.findIndex((l) => l.value === v) + 1 || 99;
+
+/** Come su smartphone: prima per linea, poi per macchina (ordine scelto dall'admin); dentro la macchina per data */
+function groupRows(list) {
   const order = new Map(state.machineOrder.map((n, i) => [n.toLowerCase(), i]));
   const mIdx = (m) => (order.has(m.toLowerCase()) ? order.get(m.toLowerCase()) : 9999);
-  const grp = (r) => (r.stato === 'sospeso' ? 1 : 0);
-  return [...list].sort((a, b) => grp(a) - grp(b) || lineaIdx(a.linea) - lineaIdx(b.linea) || mIdx(a.macchina) - mIdx(b.macchina) || new Date(b.created_at) - new Date(a.created_at));
+  const byTime = state.tab === 'done'
+    ? (a, b) => new Date(a.esito_at) - new Date(b.esito_at)
+    : (a, b) => new Date(b.created_at) - new Date(a.created_at);
+  const byLinea = new Map();
+  list.forEach((r) => {
+    if (!byLinea.has(r.linea)) byLinea.set(r.linea, new Map());
+    const ms = byLinea.get(r.linea);
+    if (!ms.has(r.macchina)) ms.set(r.macchina, []);
+    ms.get(r.macchina).push(r);
+  });
+  return [...byLinea.keys()].sort((a, b) => lineaIdx(a) - lineaIdx(b)).map((linea) => {
+    const ms = byLinea.get(linea);
+    const machines = [...ms.keys()]
+      .sort((a, b) => mIdx(a) - mIdx(b) || a.localeCompare(b, 'it'))
+      .map((name) => ({ name, items: ms.get(name).sort(byTime) }));
+    return { linea, machines, count: machines.reduce((n, m) => n + m.items.length, 0) };
+  });
 }
-const sortDone = (list) => [...list].sort((a, b) => new Date(a.esito_at) - new Date(b.esito_at));
 
 function cardHtml(r, i) {
   const ops = operatoriDi(r);
   const names = sortOperatori(ops).map(formatOperatore).join(', ');
   const foot = r.stato === 'effettuato' ? `Fatto ${ctx.fmtDateTime(r.esito_at)}${names ? ` · ${names}` : r.esito_by_name ? ` · ${r.esito_by_name}` : ''}` : names ? `Assegnato a ${names}` : `Creato ${ctx.fmtDateTime(r.created_at)}${r.created_by_name ? ` · ${r.created_by_name}` : ''}`;
   const chips = `${r.rapido_id && r.stato !== 'effettuato' ? '<span class="id-tag id-tag--prog">Programmato</span>' : ''}${r.ricambi_mancanti ? '<span class="id-tag id-tag--warn">Ricambi da indicare</span>' : ''}${r.stato !== 'effettuato' && ricambiPrevistiDi(r).length ? `<span data-prev-chip="${escapeHtml(r.id)}" style="display:none" class="id-tag id-tag--miss"></span>` : ''}`;
-  return `<div class="id-card list-item-in${r.id === sel ? ' id-sel' : ''}" data-id="${escapeHtml(r.id)}"${r.id === sel ? ' aria-current="true"' : ''} style="--i:${staggerIndex(Math.min(i, 12))}">
+  return `<div class="id-card id-card--g list-item-in${r.id === sel ? ' id-sel' : ''}" data-id="${escapeHtml(r.id)}"${r.id === sel ? ' aria-current="true"' : ''} style="--i:${staggerIndex(Math.min(i, 12))}">
     <div class="id-card-top"><span class="id-card-m"><span class="id-line">${escapeHtml(lineaLabel(r.linea))}</span><b>${escapeHtml(r.macchina)}</b></span><span class="id-chips">${chips}${tag(r)}</span></div>
     <p class="id-card-d">${escapeHtml(r.descrizione)}</p>
     <p class="id-card-f">${isUnseen(r) ? '<i class="id-new" title="Nuovo"></i>' : ''}${escapeHtml(foot)}</p></div>`;
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Le linee (sezioni che si chiudono) con dentro le macchine e i loro interventi */
+function groupsHtml() {
+  let i = 0;
+  return groups.map((g) => {
+    const key = `${state.tab}|${g.linea}`;
+    const isClosed = closed.has(key);
+    const nNew = g.machines.reduce((n, m) => n + m.items.filter(isUnseen).length, 0);
+    const machines = g.machines.map((m) => `<div class="id-mg"><p class="id-mg-head"><b>${escapeHtml(m.name)}</b><span>${m.items.length}</span></p>
+        <div class="id-stack">${m.items.map((r) => cardHtml(r, i++)).join('')}</div></div>`).join('');
+    return `<section class="id-lg id-lg--${escapeHtml(g.linea)}${isClosed ? ' id-lg--closed' : ''}" data-lg="${escapeHtml(key)}">
+      <button type="button" class="id-lg-head" aria-expanded="${!isClosed}">
+        <span class="id-lg-ico"><i data-lucide="${g.linea === 'REP' ? 'warehouse' : 'factory'}" class="w-5 h-5" stroke-width="2"></i></span>
+        <span class="id-lg-txt"><b>${escapeHtml(lineaLabel(g.linea))}</b><span>${plural(g.count, 'intervento', 'interventi')} · ${plural(g.machines.length, 'macchina', 'macchine')}</span></span>
+        ${nNew ? `<span class="id-lg-new">${nNew} ${nNew === 1 ? 'nuovo' : 'nuovi'}</span>` : ''}
+        <i data-lucide="chevron-down" class="id-lg-chev w-5 h-5" stroke-width="2.25"></i>
+      </button>
+      <div class="id-lg-body"><div class="id-lg-inner">${machines}</div></div></section>`;
+  }).join('');
 }
 
 function openHtml() {
@@ -55,9 +97,7 @@ function openHtml() {
     const e = ctx.empty;
     return `<div class="id-empty"><b>${escapeHtml(e.title)}</b><span>${escapeHtml(e.sub)}</span></div>`;
   }
-  let i = 0;
-  const section = (title, list) => (list.length ? `<p class="id-kicker">${title} · ${list.length}</p><div class="id-stack">${list.map((r) => cardHtml(r, i++)).join('')}</div>` : '');
-  return `<div class="id-wrap id-wrap--open"><div class="id-col"><div data-banner></div>${section('Da effettuare', rows.filter((r) => r.stato !== 'sospeso'))}${section('Da completare', rows.filter((r) => r.stato === 'sospeso'))}
+  return `<div class="id-wrap id-wrap--open"><div class="id-col"><div data-banner></div>${groupsHtml()}
     <p class="id-hint"><kbd>↑</kbd><kbd>↓</kbd> scorri &nbsp; <kbd>Invio</kbd> apri la scheda &nbsp; <kbd>N</kbd> nuovo intervento</p></div><aside class="id-panel" id="id-panel" aria-live="polite"></aside></div>`;
 }
 
@@ -80,7 +120,7 @@ function calHtml() {
 
 function doneHtml() {
   const head = state.doneDay ? `${ctx.dayLabel(state.doneDay)} · ${rows.length} ${rows.length === 1 ? 'effettuato' : 'effettuati'}` : 'Scegli un giorno';
-  const list = rows.length ? `<div class="id-stack">${rows.map((r, i) => cardHtml(r, i)).join('')}</div>` : `<div class="id-empty"><b>${escapeHtml(ctx.empty.title)}</b><span>${escapeHtml(ctx.empty.sub)}</span></div>`;
+  const list = rows.length ? groupsHtml() : `<div class="id-empty"><b>${escapeHtml(ctx.empty.title)}</b><span>${escapeHtml(ctx.empty.sub)}</span></div>`;
   return `<div class="id-wrap id-wrap--done">${calHtml()}<div class="id-col"><div data-banner></div><p class="id-kicker">${escapeHtml(head)}</p>${list}
     <p class="id-hint"><kbd>←</kbd><kbd>→</kbd> giorno prima / dopo &nbsp; <kbd>↑</kbd><kbd>↓</kbd> scorri &nbsp; <kbd>Invio</kbd> apri la scheda</p></div></div>`;
 }
@@ -117,7 +157,8 @@ function paintPanel() {
 export function renderInterventiDesktop(c) {
   ctx = c;
   const done = state.tab === 'done';
-  rows = done ? sortDone(c.rows) : sortOpen(c.rows);
+  groups = groupRows(c.rows);
+  rows = groups.flatMap((g) => g.machines.flatMap((m) => m.items));
   if (!rows.some((r) => r.id === sel)) sel = rows[0]?.id ?? null;
   if (done && state.doneDay && (state.doneDay !== lastDay || !calMonth)) {
     const d = keyToDate(state.doneDay);
@@ -171,6 +212,16 @@ function wire() {
     }
     const day = e.target.closest('[data-day]');
     if (day && !day.disabled) return ctx.selectDay(day.dataset.day);
+    const head = e.target.closest('.id-lg-head');
+    if (head) {
+      // Linea: si chiude / si riapre (come il gruppo su smartphone); lo stato resta anche cambiando scheda o filtri
+      feedback.tap();
+      const sec = head.closest('.id-lg');
+      const nowClosed = sec.classList.toggle('id-lg--closed');
+      head.setAttribute('aria-expanded', String(!nowClosed));
+      if (nowClosed) closed.add(sec.dataset.lg); else closed.delete(sec.dataset.lg);
+      return;
+    }
     const card = e.target.closest('.id-card');
     if (!card) return;
     select(card.dataset.id);
@@ -183,9 +234,14 @@ function wire() {
     if (document.querySelector('.modal-overlay.modal-visible')) return;
     const t = document.activeElement;
     if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
-    const i = rows.findIndex((r) => r.id === sel);
+    // Frecce: solo tra gli interventi delle linee aperte
+    const vis = rows.filter((r) => {
+      const el = els.list.querySelector(`.id-card[data-id="${CSS.escape(String(r.id))}"]`);
+      return el && !el.closest('.id-lg--closed');
+    });
+    const i = vis.findIndex((r) => r.id === sel);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      const next = rows[i + (e.key === 'ArrowDown' ? 1 : -1)];
+      const next = vis[i + (e.key === 'ArrowDown' ? 1 : -1)];
       e.preventDefault();
       if (next) select(next.id, { scroll: true });
     } else if (e.key === 'Enter' && !t?.closest('button, a')) {
