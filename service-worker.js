@@ -18,7 +18,7 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v338';
+const CACHE_NAME = 'magazzino-shell-v339';
 const APP_SHELL = [
   './',
   './index.html',
@@ -108,7 +108,9 @@ const APP_SHELL = [
   './js/features/social/social-sheet.js',
   './js/features/social/social-inbox.js',
   './js/features/social/social-fx.js',
+  './js/features/social/social-tour.js',
   './js/data/supabase-social.js',
+  './js/data/social-demo.js',
   './js/features/interventi/interventi-detail.js',
   './js/features/interventi/interventi-desktop.js',
   './js/features/interventi/interventi-operatori-pick.js',
