@@ -3460,3 +3460,106 @@ button.set-row--danger:not(:disabled):active { background-color: #fff1f2; }
 .mv-tiles:has(#scanner-lifedue-card:not(.hidden)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .mv-tiles > #scanner-lifedue-card.lowstock-card-open { grid-column: 1 / -1; }
 .lowstock-card-open .mvt-txt > p:first-child { font-size: 1.5rem; }
+
+/* =============================================================
+   Barra in basso (solo mobile/tablet, < 1024 px): pillola flottante
+   =============================================================
+   La barra non è più una fascia a tutta larghezza ma una pillola bianca che galleggia sopra il contenuto.
+   Le voci non attive mostrano solo l'icona; quella attiva si allarga in una pillola blu con icona ed
+   etichetta. Passando da una sezione all'altra la pillola blu scorre e le colonne si ridistribuiscono
+   insieme (grid-template-columns e indicatore con la stessa durata e curva), l'etichetta si apre/chiude
+   e il numerino dei nuovi avvisi passa dal blu al bianco. Le animazioni delle icone (frecce, serranda,
+   pagine, matita) restano quelle già esistenti: partono quando la voce diventa attiva.
+   La barra laterale desktop (≥ 1024 px, desktop.css) non viene toccata.
+   Pesi delle colonne: voce attiva 2,8 · le altre 1 (totale 5,8); i frazionari sotto sono k / 5,8. */
+@media (max-width: 1023px) {
+  .nav-glass,
+  body .nav-glass,
+  body.manuals-detail-active .nav-glass {
+    background: transparent;
+    border-top: 0;
+    box-shadow: none;
+    overflow: visible;
+    pointer-events: none; /* negli spazi ai lati della pillola si tocca il contenuto sotto */
+    padding-bottom: calc(var(--sab) * 0.6);
+  }
+  .nav-glass .nav-seg-wrap { padding: 0 14px 10px; }
+
+  .nav-glass .nav-seg {
+    --nav-p: 5px;
+    --f0: 0;
+    --fw: calc(2.8 / 5.8);
+    pointer-events: auto;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr 1fr 1fr;
+    padding: var(--nav-p) !important;
+    border-radius: 9999px !important;
+    border: 1px solid rgba(13, 17, 23, 0.1) !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    box-shadow: 0 12px 32px -10px rgba(13, 17, 23, 0.3), 0 2px 6px rgba(13, 17, 23, 0.06);
+  }
+
+  /* Colonne: la voce attiva è più larga. Nessuna voce attiva (es. Impostazioni): tutte uguali. */
+  .nav-glass .nav-seg:has(.nav-item:nth-of-type(1).nav-active) { grid-template-columns: 2.8fr 1fr 1fr 1fr; --f0: 0;                --fw: calc(2.8 / 5.8); }
+  .nav-glass .nav-seg:has(.nav-item:nth-of-type(2).nav-active) { grid-template-columns: 1fr 2.8fr 1fr 1fr; --f0: calc(1 / 5.8); --fw: calc(2.8 / 5.8); }
+  .nav-glass .nav-seg:has(.nav-item:nth-of-type(3).nav-active) { grid-template-columns: 1fr 1fr 2.8fr 1fr; --f0: calc(2 / 5.8); --fw: calc(2.8 / 5.8); }
+  .nav-glass .nav-seg:has(.nav-item:nth-of-type(4).nav-active) { grid-template-columns: 1fr 1fr 1fr 2.8fr; --f0: calc(3 / 5.8); --fw: calc(2.8 / 5.8); }
+  .nav-glass .nav-seg.seg-ready { transition: grid-template-columns var(--dur-slow) var(--ease-out); }
+
+  /* Pillola blu: posizione e larghezza calcolate dagli stessi pesi delle colonne (nessuna misura in JS) */
+  .nav-glass .nav-seg .seg-indicator {
+    top: var(--nav-p);
+    bottom: var(--nav-p);
+    left: calc(var(--nav-p) + (100% - 2 * var(--nav-p)) * var(--f0));
+    width: calc((100% - 2 * var(--nav-p)) * var(--fw));
+    transform: none;
+    border-radius: 9999px;
+    box-shadow: 0 8px 16px -8px rgba(var(--accent-rgb), 0.65);
+  }
+  .nav-glass .nav-seg.seg-ready .seg-indicator {
+    transition: left var(--dur-slow) var(--ease-out), width var(--dur-slow) var(--ease-out), opacity var(--dur-base) ease;
+  }
+
+  /* Voci: riga icona + etichetta, tonde */
+  .nav-glass .nav-item {
+    flex-direction: row !important;
+    gap: 0 !important;
+    min-height: 50px !important;
+    border-radius: 9999px !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    overflow: hidden;
+  }
+  .nav-glass .nav-item .nav-icon-wrap { flex: none; overflow: visible; }
+  .nav-glass .nav-item .ui-label {
+    max-width: 0;
+    margin-left: 0;
+    opacity: 0;
+    overflow: hidden;
+    transition: max-width var(--dur-slow) var(--ease-out), margin-left var(--dur-slow) var(--ease-out), opacity var(--dur-fast) ease;
+  }
+  .nav-glass .nav-item.nav-active .ui-label {
+    max-width: 7.5rem;
+    margin-left: 0.45rem;
+    opacity: 1;
+    transition-delay: 0s, 0s, 90ms;
+  }
+
+  /* Numerino dei nuovi avvisi: sull'angolo dell'icona; sulla pillola blu diventa bianco */
+  .nav-glass .nav-item .unseen-badge {
+    top: -0.4rem;
+    right: -0.6rem;
+    transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
+  }
+  .nav-glass .nav-item.nav-active .unseen-badge {
+    background: #ffffff;
+    color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .nav-glass .nav-item.nav-active .unseen-badge::after { display: none; }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) {
+  .nav-glass .nav-seg.seg-ready,
+  .nav-glass .nav-seg.seg-ready .seg-indicator,
+  .nav-glass .nav-item .ui-label { transition-duration: 1ms; }
+}
