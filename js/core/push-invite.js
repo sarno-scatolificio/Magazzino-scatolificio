@@ -75,8 +75,15 @@ function showBanner({ title, text, actionLabel, onAction }) {
 export function maybeInviteToPush(uid) {
   if (!uid || alreadyInvited(uid)) return;
   // Un attimo dopo l'ingresso, per non sovrapporsi all'animazione iniziale
-  setTimeout(() => {
+  let tries = 0;
+  const check = () => {
     if (!uid || alreadyInvited(uid) || document.getElementById(BANNER_ID)) return;
+    // Con il tour guidato in corso si aspetta che finisca (poi l'invito compare una sola volta, come sempre)
+    if (document.documentElement.classList.contains('soc-tour-on') && tries < 150) {
+      tries += 1;
+      setTimeout(check, 3000);
+      return;
+    }
 
     if (!pushSupported()) {
       // iPhone/iPad: le notifiche esistono solo con l'app aggiunta alla schermata Home
@@ -120,5 +127,6 @@ export function maybeInviteToPush(uid) {
         }
       },
     });
-  }, 2500);
+  };
+  setTimeout(check, 2500);
 }
