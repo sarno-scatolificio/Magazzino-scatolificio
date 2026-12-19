@@ -479,3 +479,60 @@
   .desk-mode { min-height: 44px; padding: 0 12px; font-size: 11px; box-shadow: none; }
   .desk-mode svg { width: 16px !important; height: 16px !important; }
 }
+
+
+/* =============================================================
+   19/12/2026 — Interventi raggruppati per linea e macchina (come su smartphone) + numerino «nuovi» nel menu laterale
+   ============================================================= */
+@media (min-width: 1024px) {
+  /* Menu laterale: il numerino dei nuovi interventi sta a destra della voce, non sopra la prima lettera dell'etichetta */
+  .nav-item .nav-icon-wrap { position: static; }
+  .nav-item .unseen-badge { top: 50%; right: 14px; left: auto; transform: translateY(-50%); }
+
+  /* Linee: sezioni che si chiudono con un clic, ognuna nel suo colore (Linea 1 blu, Linea 2 verde, Reparto bruno) */
+  .id-lg { --ln: var(--accent, #2f4f92); --ln-soft: rgba(47, 79, 146, .1); }
+  .id-lg--L2 { --ln: #0f766e; --ln-soft: rgba(15, 118, 110, .1); }
+  .id-lg--REP { --ln: #7c5a1d; --ln-soft: rgba(124, 90, 29, .1); }
+  .id-lg + .id-lg { margin-top: 18px; }
+  .id-lg-head {
+    width: 100%; display: flex; align-items: center; gap: 12px; text-align: left; cursor: pointer;
+    padding: 10px 14px; background: #fff; border: 1px solid #dde2ec; border-left: 6px solid var(--ln); border-radius: 12px;
+    transition: border-color .14s ease, background .14s ease;
+  }
+  .id-lg-head:hover { background: #fafbfe; border-color: color-mix(in srgb, var(--ln) 40%, #dde2ec); border-left-color: var(--ln); }
+  .id-lg-head:active { transform: none; }
+  .id-lg-ico { flex: none; width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--ln-soft); color: var(--ln); }
+  .id-lg-txt { flex: 1; min-width: 0; display: grid; gap: 1px; }
+  .id-lg-txt b { font: 700 16px 'Space Grotesk', sans-serif; color: #1c2433; }
+  .id-lg-txt span { font-size: 12px; color: #6b7488; }
+  .id-lg-new { flex: none; font: 600 10px 'Space Grotesk', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 3px 9px; border-radius: 99px; background: var(--ln); color: #fff; }
+  .id-lg-chev { flex: none; color: #6b7488; transition: transform .24s cubic-bezier(.16, 1, .3, 1); }
+  .id-lg--closed .id-lg-chev { transform: rotate(-90deg); }
+  .id-lg-body { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .26s cubic-bezier(.16, 1, .3, 1); }
+  .id-lg--closed .id-lg-body { grid-template-rows: 0fr; }
+  .id-lg-inner { min-height: 0; overflow: hidden; padding: 0 6px; margin: 0 -6px; } /* il margine negativo lascia spazio all'alone della scheda selezionata */
+
+  /* Macchine dentro la linea: titoletto con il numero di interventi, schede rientrate */
+  .id-mg { margin-top: 14px; padding-left: 16px; }
+  .id-mg:last-child { padding-bottom: 6px; }
+  .id-mg-head { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .id-mg-head b { font: 700 13px 'Space Grotesk', sans-serif; color: #2b3447; }
+  .id-mg-head span { font: 600 11px 'JetBrains Mono', monospace; min-width: 20px; text-align: center; padding: 1px 7px; border-radius: 99px; background: var(--ln-soft); color: var(--ln); }
+  .id-stack { gap: 8px; }
+
+  /* Schede dentro i gruppi: linea e macchina sono già nelle intestazioni, quindi riga a due colonne: descrizione + dettaglio | stato */
+  .id-card.id-card--g {
+    grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "d chips" "f chips";
+    column-gap: 16px; row-gap: 2px; align-items: center; padding: 10px 16px; border-radius: 10px;
+  }
+  .id-card--g .id-card-top { display: contents; }
+  .id-card--g .id-card-m { display: none; }
+  .id-card--g .id-chips { grid-area: chips; flex-wrap: nowrap; }
+  .id-card--g .id-card-d { grid-area: d; -webkit-line-clamp: 1; font-weight: 600; font-size: 14px; }
+  .id-card--g .id-card-f { grid-area: f; font-size: 12px; }
+  .id-card--g:hover { background: #fafbfe; }
+  .id-card--g.id-sel { background: #f3f6fd; }
+}
+@media (min-width: 1024px) and (prefers-reduced-motion: reduce) {
+  .id-lg-head, .id-lg-chev, .id-lg-body { transition-duration: 1ms; }
+}
