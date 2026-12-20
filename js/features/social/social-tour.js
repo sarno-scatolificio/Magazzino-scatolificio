@@ -6,20 +6,26 @@
 // a reagire e a commentare con gli stessi componenti dell'app (barra delle reazioni, selettore, scheda dei commenti),
 // ma su elementi di prova (id «tour-…», dati in memoria: js/data/social-demo.js). Nulla va sul database e nessun
 // collega riceve avvisi; reazioni e commenti di prova vengono rimossi alla fine del tour (e il tour lo dice).
-// Il completamento si ricorda su questo dispositivo (localStorage, per utente).
+// Si può rivedere in ogni momento da Impostazioni → «Rivedi il tour». Per far ripartire il tour a TUTTI dopo un
+// aggiornamento basta cambiare la versione in KEY (v2 → v3).
+//
+// Fluidità: riflettore e fumetto si muovono con un'interpolazione a ogni fotogramma (seguono anche i bersagli che si
+// spostano, come la scheda dei commenti che sale); i passi avanzano quando l'animazione dell'app è davvero finita
+// (la reazione è «atterrata», la scheda è aperta, il commento è comparso), non dopo attese fisse.
 
 import { authState } from '../../core/auth.js';
-import { closeOverlay } from '../../shared/ui-utils.js';
+import { closeOverlay, modalCloseMs } from '../../shared/ui-utils.js';
 import { clearDemo, demoHasMyComment, startDemo } from '../../data/social-demo.js';
 import { createSocialBar } from './social-bar.js';
 import { svgIcon } from './social-config.js';
 import { isSheetOpenFor } from './social-sheet.js';
 import { getSummary, putSummary } from './social-store.js';
 
-const KEY = 'magazzino-social-tour-v1'; // + ':' + id utente
+const KEY = 'magazzino-social-tour-v2'; // + ':' + id utente. Cambiare la versione = il tour riparte per tutti.
 const TARGET = { movimento: 'tour-movimento', intervento: 'tour-intervento' };
 const TITLE = { movimento: 'Prelievo · Cinghia 5M-1250 (esempio)', intervento: 'Intervento · Forno (esempio)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const isDone = (uid) => {
   try {
@@ -37,10 +43,10 @@ const markDone = (uid) => {
 };
 
 let running = false;
-let T = null; // stato del tour in corso: { uid, root, parts…, cur, raf, poll }
+let T = null; // stato del tour in corso
 
 // ---------------------------------------------------------------
-// Avvio
+// Avvio e ripetizione
 // ---------------------------------------------------------------
 /** Da chiamare dopo l'accesso. Non fa nulla se il tour è già stato completato da questo utente su questo dispositivo. */
 export async function maybeStartSocialTour(profile) {
@@ -58,11 +64,27 @@ export async function maybeStartSocialTour(profile) {
     await runTour(uid);
   } catch (err) {
     console.error('Tour non riuscito', err);
-    cleanup();
+    cleanup(true);
   } finally {
     running = false;
   }
 }
+
+/** Impostazioni → «Rivedi il tour»: parte subito, anche se già completato */
+async function replaySocialTour() {
+  const uid = authState.profile?.id;
+  if (!uid || running) return;
+  running = true;
+  try {
+    await runTour(uid);
+  } catch (err) {
+    console.error('Tour non riuscito', err);
+    cleanup(true);
+  } finally {
+    running = false;
+  }
+}
+document.getElementById('settings-social-tour-btn')?.addEventListener('click', replaySocialTour);
 
 async function runTour(uid) {
   build();
@@ -71,6 +93,7 @@ async function runTour(uid) {
   document.documentElement.classList.add('soc-tour-on');
   const steps = [introStep(), ...sceneSteps('movimento'), ...sceneSteps('intervento'), bellStep(), outroStep()];
   T.total = steps.length;
+  requestAnimationFrame(() => T?.root.classList.add('is-on'));
   let i = 0;
   while (i < steps.length) {
     const res = await runStep(steps[i], i);
@@ -87,9 +110,13 @@ async function runTour(uid) {
 // ---------------------------------------------------------------
 const stageQ = (sel) => () => document.querySelector(`#soc-tour-stage ${sel}`);
 const sheetOpen = (type) => isSheetOpenFor(type, TARGET[type]);
+const sheetShown = () => !!document.querySelector('#social-sheet.modal-visible');
+const reactionLanded = () => !document.querySelector('#soc-tour-stage .soc-btn--react.soc-await') && !document.querySelector('.soc-fx--send');
 
 function introStep() {
   return {
+    section: 'Introduzione',
+    icon: 'smilePlus',
     title: 'Reazioni e commenti',
     text: 'Ora provi come si reagisce e come si commenta, prima nei Movimenti e poi negli Interventi: bastano un paio di minuti.',
     note: 'Importante: la reazione e il commento che inserisci nel tour sono solo di prova. Non vengono inviati a nessuno e vengono rimossi appena completi il tour.',
@@ -100,8 +127,11 @@ function introStep() {
 function sceneSteps(type) {
   const id = TARGET[type];
   const mov = type === 'movimento';
+  const section = mov ? 'Movimenti' : 'Interventi';
   const steps = [
     {
+      section,
+      icon: 'smilePlus',
       title: mov ? 'Reagire a un movimento' : 'Reagire a un intervento',
       text: mov
         ? 'Questo è un movimento di esempio. Tocca «Reagisci» e scegli una reazione.'
@@ -110,11 +140,15 @@ function sceneSteps(type) {
       before: () => showStage(type),
       target: stageQ('.soc-btn--react'),
       until: () => !!getSummary(type, id).mine,
-      settle: 1300,
+      landed: reactionLanded, // si prosegue quando l'emoji in volo è atterrata sulla barra
+      beat: 110,
+      maxWait: 850, // l'emoji è quasi arrivata: non si aspetta oltre
     },
   ];
   if (mov) {
     steps.push({
+      section,
+      icon: 'smilePlus',
       title: 'La tua reazione',
       text: 'Vedi la tua reazione e il totale. Tocca di nuovo la stessa per toglierla, oppure scegline un\'altra per cambiarla. Chi ha fatto il movimento e i colleghi ricevono un avviso.',
       target: stageQ('.soc-bar'),
@@ -122,22 +156,32 @@ function sceneSteps(type) {
   }
   steps.push(
     {
+      section,
+      icon: 'message',
       title: mov ? 'Commentare' : 'Commentare un intervento',
       text: 'Ora i commenti: tocca il fumetto per aprire la conversazione.',
       target: stageQ('.soc-btn--comm'),
       until: () => sheetOpen(type),
-      settle: 700,
+      landed: sheetShown,
+      beat: Math.round(modalCloseMs() * 0.8), // il tempo in cui la scheda sale
+      maxWait: 900,
     },
     {
+      section,
+      icon: 'send',
       title: 'Scrivi un commento',
       text: 'Scrivi due parole, per esempio «Grazie!», e tocca l\'aeroplanino per inviare.',
       note: 'Anche questo è solo di prova: resta qui e non lo riceve nessuno.',
       target: () => document.querySelector('#social-sheet [data-composer]'),
       requires: () => sheetOpen(type),
       until: () => demoHasMyComment(id),
-      settle: 900,
+      landed: () => document.querySelectorAll('#social-sheet [data-body] .soc-c').length >= 2, // il commento è comparso nell'elenco
+      beat: 480,
+      maxWait: 1200,
     },
     {
+      section,
+      icon: 'checks',
       title: 'Commento inviato',
       text: mov
         ? 'Il commento compare nella conversazione, insieme a quelli dei colleghi. Puoi eliminare i tuoi con il cestino. In un vero commento, i colleghi ricevono l\'avviso.'
@@ -147,7 +191,7 @@ function sceneSteps(type) {
       requires: () => sheetOpen(type),
       after: async () => {
         closeOverlay(document.getElementById('social-sheet'));
-        await sleep(450);
+        await sleep(modalCloseMs() + 40); // la scheda scende, poi si prosegue
       },
     }
   );
@@ -156,6 +200,8 @@ function sceneSteps(type) {
 
 function bellStep() {
   return {
+    section: 'Avvisi',
+    icon: 'bell',
     title: 'Dove arrivano gli avvisi',
     text: 'Quando un collega reagisce o commenta, sulla campanella compare il numero degli avvisi nuovi: toccandola li leggi e apri l\'elemento. Se hai attivato le notifiche, ti arriva anche un avviso sul telefono.',
     target: () => document.getElementById('social-bell-btn'),
@@ -165,16 +211,18 @@ function bellStep() {
 
 function outroStep() {
   return {
+    section: 'Fine',
+    icon: 'checks',
     title: 'Tour completato',
     text: 'Ho rimosso la reazione e i commenti di prova: erano solo un esempio e non sono mai stati inviati a nessuno. Da ora reagisci e commenti davvero da Movimenti e da Interventi.',
     cta: 'Fine',
-    busyText: 'Rimuovo reazione e commenti di prova…',
+    busyText: 'Rimozione in corso…',
     async before() {
-      await sleep(600);
+      await sleep(420);
       clearDemo();
       for (const type of Object.keys(TARGET)) putSummary(type, TARGET[type], { r: {}, mine: null, c: 0 }); // le barre si svuotano
-      await sleep(1100);
-      T?.stage.classList.add('is-gone');
+      await sleep(620);
+      await leaveStage();
     },
   };
 }
@@ -184,48 +232,60 @@ function outroStep() {
 // ---------------------------------------------------------------
 function runStep(step, index) {
   return new Promise((resolve) => {
-    const cur = { step, index, done: false, armed: false, resolve };
-    T.cur = cur;
-    const finish = (res) => {
+    const cur = { step, index, done: false, armed: false, fired: false, t0: performance.now(), resolve };
+    cur.finish = (res) => {
       if (cur.done) return;
       cur.done = true;
-      clearInterval(cur.poll);
       resolve(res);
     };
-    cur.finish = finish;
-    paintTip(false);
-    const busy = Promise.resolve(step.before?.()).then(() => {
-      if (!cur.done) paintTip(true);
-    });
-    cur.busy = busy;
-    cur.poll = setInterval(() => {
-      if (authState.profile?.id !== T?.uid) return finish('exit'); // uscito dall'account: il tour si chiude senza completarsi
-      if (step.requires && !step.requires()) return finish('back'); // es. scheda chiusa col tasto indietro: si torna al passo prima
-      if (step.until && !cur.armed && step.until()) {
-        cur.armed = true;
-        setTimeout(() => finish('next'), step.settle ?? 500);
+    T.cur = cur;
+    T.tipReady = false;
+    renderTip(false, true);
+    Promise.resolve(step.before?.()).then(() => {
+      if (cur.done) return;
+      T.tipReady = true;
+      const btn = T.body.querySelector('[data-next]');
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = step.cta || 'Avanti';
       }
-    }, 120);
+    });
   });
 }
 
-function tipHtml(ready) {
-  const { step, index } = T.cur;
+const iconBox = (name) => `<span class="tour-ib">${svgIcon(name, 20, 2.1)}</span>`;
+
+function bodyHtml(step, ready) {
   const action = step.until
-    ? '<span class="tour-hint">Prova tu: il tour prosegue da solo</span>'
+    ? '<span class="tour-hint"><i class="tour-dot"></i>Tocca per provare: il tour prosegue da solo</span>'
     : `<button type="button" class="tour-next" data-next ${ready ? '' : 'disabled'}>${ready ? step.cta || 'Avanti' : step.busyText || '…'}</button>`;
   return `
-    <div class="tour-tip-top"><span class="tour-step">Passo ${index + 1} di ${T.total}</span><button type="button" class="tour-exit" data-exit>Esci</button></div>
-    <h3 class="tour-title">${step.title}</h3>
+    <div class="tour-trow">${iconBox(step.icon || 'smilePlus')}<h3 class="tour-title">${step.title}</h3></div>
     <p class="tour-text">${step.text}</p>
-    ${step.note ? `<p class="tour-note">${step.note}</p>` : ''}
-    <div class="tour-actions">${action}</div>`;
+    ${step.note ? `<p class="tour-note">${svgIcon('bell', 14, 2.2)}<span>${step.note}</span></p>` : ''}
+    <div class="tour-actions" data-actions>${action}</div>`;
 }
 
-function paintTip(ready) {
-  if (!T?.cur) return;
-  T.tip.innerHTML = tipHtml(ready);
-  T.tip.classList.remove('is-confirm');
+/** Disegna il contenuto del fumetto; `animate` = il vecchio sfuma e il nuovo entra (cambio passo) */
+function renderTip(ready, animate) {
+  const cur = T.cur;
+  if (!cur) return;
+  const { step, index } = cur;
+  T.sec.textContent = step.section || '';
+  T.prog.style.width = `${Math.round(((index + 1) / Math.max(1, T.total)) * 100)}%`;
+  const token = ++T.swap;
+  if (!animate || !T.body.innerHTML.trim() || reduced()) {
+    T.body.innerHTML = bodyHtml(step, ready);
+    return;
+  }
+  T.body.classList.add('is-out');
+  setTimeout(() => {
+    if (!T || token !== T.swap) return;
+    T.body.innerHTML = bodyHtml(step, T.cur === cur ? T.tipReady : ready); // lo stato «pronto» può cambiare durante la dissolvenza
+    T.body.classList.remove('is-out');
+    T.body.classList.add('is-in');
+    setTimeout(() => T?.body.classList.remove('is-in'), 340);
+  }, 120);
 }
 
 // ---------------------------------------------------------------
@@ -235,46 +295,66 @@ function build() {
   const root = document.createElement('div');
   root.id = 'soc-tour';
   root.innerHTML = `
-    <div class="tour-dim" data-d="t"></div><div class="tour-dim" data-d="b"></div><div class="tour-dim" data-d="l"></div><div class="tour-dim" data-d="r"></div>
-    <div class="tour-ring" hidden></div>
-    <div class="tour-shield" hidden></div>
-    <div class="tour-tip" role="dialog" aria-live="polite" aria-label="Tour guidato"></div>`;
+    <div class="tour-block"></div>
+    <div class="tour-spot is-empty"></div>
+    <div class="tour-tip" role="dialog" aria-live="polite" aria-label="Tour guidato">
+      <div class="tour-head"><span class="tour-sec"></span><span class="tour-progress"><i></i></span><button type="button" class="tour-exit" data-exit aria-label="Esci dal tour">${svgIcon('close', 15, 2.6)}</button></div>
+      <div class="tour-body"></div>
+    </div>`;
   const stage = document.createElement('div');
   stage.id = 'soc-tour-stage';
   document.body.append(stage, root);
   const q = (s) => root.querySelector(s);
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
   T = {
     uid: authState.profile?.id,
     root,
     stage,
+    block: q('.tour-block'),
+    spot: q('.tour-spot'),
     tip: q('.tour-tip'),
-    ring: q('.tour-ring'),
-    shield: q('.tour-shield'),
-    dim: { t: q('[data-d="t"]'), b: q('[data-d="b"]'), l: q('[data-d="l"]'), r: q('[data-d="r"]') },
+    body: q('.tour-body'),
+    sec: q('.tour-sec'),
+    prog: q('.tour-progress i'),
     cur: null,
     total: 0,
-    last: '',
+    swap: 0,
+    rect: { x: vw / 2, y: vh / 2, w: 0, h: 0 }, // il riflettore parte da un punto al centro e si apre
+    goal: null,
+    held: null,
+    heldAt: 0,
+    tipY: vh / 2,
+    clip: '',
+    paint: '',
+    t: 0,
     raf: 0,
   };
+  T.tip.style.transform = `translate3d(${(vw - Math.min(vw - 24, 380)) / 2}px, ${vh}px, 0)`; // il fumetto sale dal basso al primo passo
+  T.tipY = vh;
   root.addEventListener('click', (e) => {
-    if (e.target.closest('[data-next]')) {
-      if (!e.target.closest('[data-next]').disabled) T.cur?.finish('next');
+    const next = e.target.closest('[data-next]');
+    if (next) {
+      if (!next.disabled) T.cur?.finish('next');
     } else if (e.target.closest('[data-exit]')) {
-      T.tip.classList.add('is-confirm');
-      T.tip.innerHTML = `
-        <h3 class="tour-title">Uscire dal tour?</h3>
-        <p class="tour-text">Lo rivedrai al prossimo avvio dell'app: devi completarlo almeno una volta. Quello che hai provato finora viene rimosso.</p>
-        <div class="tour-actions tour-actions--two"><button type="button" class="tour-back" data-resume>Continua</button><button type="button" class="tour-next tour-next--out" data-quit>Esci dal tour</button></div>`;
+      T.swap += 1;
+      T.body.classList.remove('is-out');
+      T.body.innerHTML = `
+        <div class="tour-trow">${iconBox('close')}<h3 class="tour-title">Uscire dal tour?</h3></div>
+        <p class="tour-text">Lo rivedrai al prossimo avvio dell'app: va completato almeno una volta. Quello che hai provato finora viene rimosso.</p>
+        <div class="tour-actions tour-actions--two"><button type="button" class="tour-back" data-resume>Continua</button><button type="button" class="tour-next tour-next--out" data-quit>Esci</button></div>`;
+      T.body.classList.add('is-in');
     } else if (e.target.closest('[data-resume]')) {
-      paintTip(true);
+      renderTip(T.tipReady, true);
     } else if (e.target.closest('[data-quit]')) {
       T.cur?.finish('exit');
     }
   });
-  frame();
+  T.raf = requestAnimationFrame(tick);
 }
 
-function showStage(type) {
+/** Scena d'esempio: se ce n'è già una esce da sinistra mentre la nuova entra da destra */
+async function showStage(type) {
   const id = TARGET[type];
   const mov = type === 'movimento';
   const card = document.createElement('div');
@@ -296,63 +376,136 @@ function showStage(type) {
   const bar = createSocialBar({ type, id, ctx: { title: TITLE[type], subtitle: 'Esempio del tour' } });
   bar.el.classList.add('soc-bar--card');
   card.querySelector('[data-bar]').replaceWith(bar.el);
-  T.stage.replaceChildren(card);
+  const stage = T.stage;
+  stage.classList.remove('is-gone');
+  const old = stage.querySelector('.tour-card');
+  if (old && !reduced()) {
+    old.classList.add('is-leaving');
+    await sleep(230);
+    if (!T) return;
+  }
+  stage.replaceChildren(card);
 }
 
-/** A ogni fotogramma: riporta riflettore, schermo oscurato e fumetto sul bersaglio del passo (si sposta con le animazioni, la tastiera, ecc.) */
-function frame() {
+async function leaveStage() {
+  const old = T?.stage.querySelector('.tour-card');
+  if (old && !reduced()) {
+    old.classList.add('is-poof');
+    await sleep(280);
+  }
+  T?.stage.classList.add('is-gone');
+}
+
+/** A ogni fotogramma: riflettore e fumetto inseguono il bersaglio con un'interpolazione (anche se si muove), e si controllano le condizioni del passo */
+function tick(now) {
   if (!T) return;
+  T.raf = requestAnimationFrame(tick);
+  const dt = Math.min(0.05, T.t ? (now - T.t) / 1000 : 0.016);
+  T.t = now;
   const cur = T.cur;
   const step = cur?.step;
-  const sheetShown = !!document.querySelector('#social-sheet.modal-visible');
-  T.stage.classList.toggle('is-hidden', !!step?.noStage || sheetShown);
-
-  let rect = null;
-  const el = step?.target?.();
-  if (el?.isConnected) {
-    const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) rect = { x: r.left - 6, y: r.top - 6, w: r.width + 12, h: r.height + 12 };
-  }
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+
+  // Scena d'esempio: nascosta quando serve la scheda dei commenti (anche mentre scende) o nel passo della campanella
+  const sheet = document.getElementById('social-sheet');
+  const sheetOn = !!sheet && !sheet.classList.contains('hidden');
+  T.stage.classList.toggle('is-hidden', !!step?.noStage || sheetOn);
+
+  // --- Bersaglio ---
+  if (cur) {
+    let goal = null;
+    const el = step.target?.();
+    if (el?.isConnected) {
+      const r = el.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) goal = { x: r.left - 7, y: r.top - 7, w: r.width + 14, h: r.height + 14 };
+    }
+    if (goal) {
+      T.held = goal;
+      T.heldAt = now;
+    } else if (step.target && T.held && now - T.heldAt < 500) {
+      goal = T.held; // il bersaglio non c'è per un istante (es. scheda che si apre): si resta dov'era
+    }
+    T.goal = goal;
+  }
+  const goal = T.goal;
+  const g = goal || { x: vw / 2, y: vh / 2, w: 0, h: 0 };
+
+  // --- Riflettore: interpolazione verso il bersaglio ---
+  const k = reduced() ? 1 : 1 - Math.exp(-dt * 12);
+  const R = T.rect;
+  for (const key of ['x', 'y', 'w', 'h']) R[key] += (g[key] - R[key]) * k;
+  const radius = Math.max(0, Math.min(18, R.w / 2, R.h / 2));
+  const paint = `${R.x.toFixed(1)}|${R.y.toFixed(1)}|${R.w.toFixed(1)}|${R.h.toFixed(1)}`;
+  if (paint !== T.paint) {
+    T.paint = paint;
+    T.spot.style.transform = `translate3d(${R.x.toFixed(2)}px, ${R.y.toFixed(2)}px, 0)`;
+    T.spot.style.width = `${Math.max(0, R.w).toFixed(2)}px`;
+    T.spot.style.height = `${Math.max(0, R.h).toFixed(2)}px`;
+    T.spot.style.borderRadius = `${radius.toFixed(1)}px`;
+  }
+  T.spot.classList.toggle('is-empty', !goal || R.w < 6);
+  T.spot.classList.toggle('is-tap', !!step?.until && !cur?.armed);
+
+  // --- Tocchi: solo nel passo «prova tu» il bersaglio si tocca davvero (foro nello schermo trasparente che blocca il resto) ---
+  let clip = '';
+  if (goal && step?.until) {
+    const x = Math.round(goal.x);
+    const y = Math.round(goal.y);
+    clip = `path(evenodd, 'M0 0H${vw}V${vh}H0Z M${x} ${y}H${x + Math.round(goal.w)}V${y + Math.round(goal.h)}H${x}Z')`;
+  }
+  if (clip !== T.clip) {
+    T.clip = clip;
+    T.block.style.clipPath = clip || 'none';
+  }
+
+  // --- Fumetto: dalla parte opposta al bersaglio, con lo stesso scorrimento morbido ---
   const tipH = T.tip.offsetHeight;
   const tipW = Math.min(vw - 24, 380);
-  let tipTop;
-  if (!rect) tipTop = Math.max(12, (vh - tipH) / 2);
-  else if (rect.y + rect.h / 2 < vh / 2) tipTop = Math.min(vh - tipH - 12, rect.y + rect.h + 14); // bersaglio in alto: fumetto sotto
-  else tipTop = Math.max(12, rect.y - tipH - 14); // bersaglio in basso: fumetto sopra
-  const sig = `${rect ? [rect.x, rect.y, rect.w, rect.h].map(Math.round).join(',') : 'x'}|${Math.round(tipTop)}|${vw}x${vh}|${!!step?.until}|${tipH}`;
-  if (sig !== T.last) {
-    T.last = sig;
-    const set = (node, x, y, w, h) => Object.assign(node.style, { left: `${x}px`, top: `${y}px`, width: `${Math.max(0, w)}px`, height: `${Math.max(0, h)}px` });
-    if (rect) {
-      set(T.dim.t, 0, 0, vw, rect.y);
-      set(T.dim.b, 0, rect.y + rect.h, vw, vh - rect.y - rect.h);
-      set(T.dim.l, 0, rect.y, rect.x, rect.h);
-      set(T.dim.r, rect.x + rect.w, rect.y, vw - rect.x - rect.w, rect.h);
-      set(T.ring, rect.x, rect.y, rect.w, rect.h);
-      set(T.shield, rect.x, rect.y, rect.w, rect.h);
-    } else {
-      set(T.dim.t, 0, 0, vw, vh);
-      for (const k of ['b', 'l', 'r']) set(T.dim[k], 0, 0, 0, 0);
-    }
-    T.ring.hidden = !rect;
-    T.shield.hidden = !rect || !!step?.until; // nei passi «prova tu» il bersaglio si tocca davvero
-    Object.assign(T.tip.style, { left: `${(vw - tipW) / 2}px`, top: `${tipTop}px`, width: `${tipW}px` });
+  let wantY;
+  if (!goal) wantY = Math.max(12, (vh - tipH) / 2);
+  else if (goal.y + goal.h / 2 < vh / 2) wantY = Math.min(vh - tipH - 12, goal.y + goal.h + 14);
+  else wantY = Math.max(12, goal.y - tipH - 14);
+  T.tipY += (wantY - T.tipY) * (reduced() ? 1 : 1 - Math.exp(-dt * 11));
+  T.tip.style.transform = `translate3d(${((vw - tipW) / 2).toFixed(1)}px, ${T.tipY.toFixed(1)}px, 0)`;
+  T.tip.style.width = `${tipW}px`;
+
+  // --- Condizioni del passo ---
+  if (!cur || cur.done) return;
+  if (authState.profile?.id !== T.uid) return cur.finish('exit'); // uscito dall'account: il tour si chiude senza completarsi
+  if (step.requires && now - cur.t0 > 700 && !step.requires()) return cur.finish('back'); // es. scheda chiusa col tasto indietro
+  if (step.until && !cur.armed && step.until()) {
+    cur.armed = true;
+    cur.armedAt = now;
+    const actions = T.body.querySelector('[data-actions]');
+    if (actions) actions.innerHTML = `<span class="tour-ok">${svgIcon('checks', 18, 2.6)}Perfetto</span>`; // conferma subito, mentre l'animazione dell'app finisce
   }
-  T.raf = requestAnimationFrame(frame);
+  if (cur.armed && !cur.fired) {
+    const settled = !step.landed || step.landed() || now - cur.armedAt > (step.maxWait ?? 1200);
+    if (settled) {
+      cur.fired = true;
+      setTimeout(() => cur.finish('next'), step.beat ?? 250);
+    }
+  }
 }
 
-function cleanup() {
+function cleanup(immediate = false) {
   if (!T) return;
-  cancelAnimationFrame(T.raf);
-  clearInterval(T.cur?.poll);
+  const t = T;
+  T = null;
+  cancelAnimationFrame(t.raf);
   const sheet = document.getElementById('social-sheet');
   if (sheet?.dataset.modalOpen) closeOverlay(sheet);
-  T.root.remove();
-  T.stage.remove();
-  document.documentElement.classList.remove('soc-tour-on');
   clearDemo();
   for (const type of Object.keys(TARGET)) putSummary(type, TARGET[type], { r: {}, mine: null, c: 0 });
-  T = null;
+  document.documentElement.classList.remove('soc-tour-on');
+  t.root.classList.remove('is-on');
+  t.root.classList.add('is-off');
+  t.stage.classList.add('is-gone');
+  const remove = () => {
+    t.root.remove();
+    t.stage.remove();
+  };
+  if (immediate || reduced()) remove();
+  else setTimeout(remove, 320);
 }
