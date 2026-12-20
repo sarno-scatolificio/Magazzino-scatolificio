@@ -1,12 +1,13 @@
 // =============================================================
 // social-tour.js — Tour guidato e interattivo: come si reagisce e si commenta
 // =============================================================
-// Parte da solo al primo avvio dell'app dopo l'accesso, per ogni utente, e si ripete finché non è completato
-// (uscendo a metà si rivede al prossimo avvio). Due scene, Movimenti e Interventi: in ciascuna si prova DAVVERO
-// a reagire e a commentare con gli stessi componenti dell'app (barra delle reazioni, selettore, scheda dei commenti),
-// ma su elementi di prova (id «tour-…», dati in memoria: js/data/social-demo.js). Nulla va sul database e nessun
-// collega riceve avvisi; reazioni e commenti di prova vengono rimossi alla fine del tour (e il tour lo dice).
-// Si può rivedere in ogni momento da Impostazioni → «Rivedi il tour». Per far ripartire il tour a TUTTI dopo un
+// A chi non l'ha ancora completato, a ogni avvio dell'app dopo l'accesso compare un popup che presenta la novità:
+// si può iniziare subito il tour oppure rimandarlo («Più tardi»: il popup tornerà al prossimo avvio). Nel tour si prova
+// DAVVERO a reagire e a commentare su un movimento di esempio, con gli stessi componenti dell'app (barra delle reazioni,
+// selettore, scheda dei commenti), ma su un elemento di prova (id «tour-…», dati in memoria: js/data/social-demo.js).
+// Nulla va sul database e nessun collega riceve avvisi; reazione e commenti di prova vengono rimossi alla fine del
+// tour (e il tour lo dice). Alla fine il tour ricorda che lo stesso vale negli Interventi.
+// Si può rivedere in ogni momento da Impostazioni → «Rivedi il tour». Per far ripartire il popup a TUTTI dopo un
 // aggiornamento basta cambiare la versione in KEY (v2 → v3).
 //
 // Fluidità: riflettore e fumetto si muovono con un'interpolazione a ogni fotogramma (seguono anche i bersagli che si
@@ -22,8 +23,8 @@ import { isSheetOpenFor } from './social-sheet.js';
 import { getSummary, putSummary } from './social-store.js';
 
 const KEY = 'magazzino-social-tour-v2'; // + ':' + id utente. Cambiare la versione = il tour riparte per tutti.
-const TARGET = { movimento: 'tour-movimento', intervento: 'tour-intervento' };
-const TITLE = { movimento: 'Prelievo · Cinghia 5M-1250 (esempio)', intervento: 'Intervento · Forno (esempio)' };
+const TARGET = { movimento: 'tour-movimento' };
+const TITLE = { movimento: 'Prelievo · Cinghia 5M-1250 (esempio)' };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const reduced = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -61,6 +62,7 @@ export async function maybeStartSocialTour(profile) {
       if (document.visibilityState === 'visible' && !document.querySelector('.modal-overlay.modal-visible')) break;
       if (i >= 30) return; // si riproverà al prossimo avvio
     }
+    if (!(await askToStart(uid))) return; // «Più tardi»: il popup tornerà al prossimo avvio
     await runTour(uid);
   } catch (err) {
     console.error('Tour non riuscito', err);
@@ -68,6 +70,50 @@ export async function maybeStartSocialTour(profile) {
   } finally {
     running = false;
   }
+}
+
+/** Popup che presenta la novità: risolve true (inizia il tour) o false (più tardi) */
+function askToStart(uid) {
+  return new Promise((resolve) => {
+    const el = document.createElement('div');
+    el.id = 'soc-tour-invite';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-label', 'Novità: reazioni e commenti');
+    el.innerHTML = `
+      <div class="tinv-card">
+        <span class="tinv-chip">Novità</span>
+        <span class="tinv-ico">${svgIcon('smilePlus', 30, 2)}</span>
+        <h3 class="tinv-title">Reazioni e commenti</h3>
+        <p class="tinv-text">Ora puoi reagire con un'emoji e commentare movimenti e interventi, e ricevere un avviso quando lo fanno i colleghi. Vuoi vedere come funziona?</p>
+        <p class="tinv-note">Il tour dura circa un minuto e usa solo esempi: non invia nulla a nessuno. Puoi rivederlo quando vuoi da Impostazioni → Rivedi il tour.</p>
+        <div class="tinv-actions">
+          <button type="button" class="tour-next" data-go>Inizia il tour</button>
+          <button type="button" class="tour-back" data-later>Più tardi</button>
+        </div>
+      </div>`;
+    document.documentElement.classList.add('soc-tour-on'); // finché c'è il popup, l'invito alle notifiche aspetta
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('is-on'));
+    let guard = 0;
+    const close = (go) => {
+      clearInterval(guard);
+      el.classList.remove('is-on');
+      el.classList.add('is-off');
+      setTimeout(() => {
+        el.remove();
+        if (!go) document.documentElement.classList.remove('soc-tour-on');
+      }, 260);
+      resolve(go);
+    };
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('[data-go]')) close(true);
+      else if (e.target.closest('[data-later]')) close(false);
+    });
+    guard = setInterval(() => {
+      if (authState.profile?.id !== uid) close(false); // uscito dall'account mentre il popup era aperto
+    }, 1000);
+  });
 }
 
 /** Impostazioni → «Rivedi il tour»: parte subito, anche se già completato */
@@ -91,7 +137,7 @@ async function runTour(uid) {
   const name = authState.profile?.full_name || authState.profile?.email || 'Tu';
   startDemo({ id: uid, name });
   document.documentElement.classList.add('soc-tour-on');
-  const steps = [introStep(), ...sceneSteps('movimento'), ...sceneSteps('intervento'), bellStep(), outroStep()];
+  const steps = [introStep(), ...sceneSteps('movimento'), bellStep(), outroStep()];
   T.total = steps.length;
   requestAnimationFrame(() => T?.root.classList.add('is-on'));
   let i = 0;
@@ -118,7 +164,7 @@ function introStep() {
     section: 'Introduzione',
     icon: 'smilePlus',
     title: 'Reazioni e commenti',
-    text: 'Ora provi come si reagisce e come si commenta, prima nei Movimenti e poi negli Interventi: bastano un paio di minuti.',
+    text: 'Ora provi come si reagisce e come si commenta su un movimento di esempio: basta un minuto.',
     note: 'Importante: la reazione e il commento che inserisci nel tour sono solo di prova. Non vengono inviati a nessuno e vengono rimossi appena completi il tour.',
     cta: 'Iniziamo',
   };
@@ -214,7 +260,7 @@ function outroStep() {
     section: 'Fine',
     icon: 'checks',
     title: 'Tour completato',
-    text: 'Ho rimosso la reazione e i commenti di prova: erano solo un esempio e non sono mai stati inviati a nessuno. Da ora reagisci e commenti davvero da Movimenti e da Interventi.',
+    text: 'Ho rimosso la reazione e i commenti di prova: erano solo un esempio e non sono mai stati inviati a nessuno. Puoi reagire e commentare allo stesso modo anche nella sezione Interventi, dalla scheda di ogni intervento.',
     cta: 'Fine',
     busyText: 'Rimozione in corso…',
     async before() {
