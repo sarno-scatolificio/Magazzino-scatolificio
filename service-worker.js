@@ -18,7 +18,7 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v339';
+const CACHE_NAME = 'magazzino-shell-v340';
 const APP_SHELL = [
   './',
   './index.html',
