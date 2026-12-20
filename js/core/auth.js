@@ -105,6 +105,31 @@ const IDLE_WARNING_MS = 60 * 1000; // avviso 60s prima della disconnessione
 const ACTIVITY_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'wheel'];
 const LAST_ACTIVITY_KEY = 'magazzino_last_activity_at';
 
+// Ricorda che l'ultima disconnessione è avvenuta per inattività: solo in quel caso l'impronta compare da sola
+// (dopo un logout voluto, o senza una disconnessione per inattività, c'è solo il pulsante). Si azzera a ogni accesso.
+const IDLE_LOGOUT_KEY = 'magazzino_logged_out_by_idle';
+const markIdleLogout = () => {
+  try {
+    localStorage.setItem(IDLE_LOGOUT_KEY, '1');
+  } catch (err) {
+    /* senza storage l'impronta si apre comunque in questa sessione */
+  }
+};
+const clearIdleLogout = () => {
+  try {
+    localStorage.removeItem(IDLE_LOGOUT_KEY);
+  } catch (err) {
+    /* nulla da fare */
+  }
+};
+const wasIdleLogout = () => {
+  try {
+    return localStorage.getItem(IDLE_LOGOUT_KEY) === '1';
+  } catch (err) {
+    return false;
+  }
+};
+
 let idleTimer = null;
 let idleWarningTimer = null;
 let activityListenersAttached = false;
@@ -334,16 +359,22 @@ export function initAuth(onAuthed, onSignedOut) {
     // Prima si mostra subito il login (nessun istante in cui l'app sembra ancora aperta),
     // poi si registra l'uscita e si chiude la sessione in sottofondo.
     stopIdleTimer();
+    markIdleLogout();
     onSignedOut();
     toastWarning('Sessione terminata automaticamente per inattività.');
-    try {
-      await logExit('Disconnesso automaticamente per inattività');
-      await signOut();
-    } catch (err) {
-      console.error(err);
-    }
-    authState.session = null;
-    authState.profile = null;
+    // L'uscita si chiude in sottofondo e l'impronta compare subito (la nuova sessione aspetta la fine dell'uscita)
+    exitInFlight = (async () => {
+      try {
+        await logExit('Disconnesso automaticamente per inattività');
+        await signOut();
+      } catch (err) {
+        console.error(err);
+      }
+      authState.session = null;
+      authState.profile = null;
+    })();
+    autoPasskey();
+    await exitInFlight;
   };
   attachActivityListeners(() => !!authState.session, handleIdleTimeout);
 
@@ -356,6 +387,7 @@ export function initAuth(onAuthed, onSignedOut) {
     showStatus('');
     onAuthed(profile);
     setOpenLogged(true);
+    clearIdleLogout();
     logActivity('accesso', logText, describeDevice());
   };
 
@@ -412,8 +444,8 @@ export function initAuth(onAuthed, onSignedOut) {
   refreshPasskeyBtn();
   // Se servirà l'impronta (nessuna sessione, o scaduta) la sfida del server si chiede subito, anche per scaldare la funzione a freddo: compare senza attese
   if (!readStoredSession() || startedExpired) warmPasskey();
-  // All'apertura dell'app senza sessione (o scaduta) l'impronta si chiede da sola; dopo un logout voluto no
-  // (si potrebbe voler cambiare utente) e resta il pulsante. Se il telefono la rifiuta senza un tocco, c'è sempre il pulsante.
+  // L'impronta si chiede da sola SOLO dopo una disconnessione per inattività (con l'app aperta o riaperta dopo i 60 minuti):
+  // negli altri casi (primo accesso, logout voluto, sessione revocata) resta il pulsante. Se il telefono la rifiuta senza un tocco, c'è sempre il pulsante.
   const autoPasskey = () => {
     if (document.visibilityState !== 'visible') return;
     passkeyLogin();
@@ -459,6 +491,7 @@ export function initAuth(onAuthed, onSignedOut) {
   });
 
   document.getElementById('logout-btn')?.addEventListener('click', async () => {
+    clearIdleLogout(); // logout voluto: all'apertura successiva niente impronta automatica, solo il pulsante
     try {
       await logExit('Uscita (logout)');
       await signOut();
@@ -489,6 +522,7 @@ export function initAuth(onAuthed, onSignedOut) {
       stopIdleTimer();
       onSignedOut();
       // Nessun avviso e nessuna attesa: l'impronta si apre subito, l'uscita si registra e la sessione si chiude in sottofondo
+      markIdleLogout();
       exitInFlight = (async () => {
         try {
           await logExit('Disconnesso automaticamente per inattività (app riaperta)');
@@ -505,7 +539,7 @@ export function initAuth(onAuthed, onSignedOut) {
       const session = await withConnectionRetries(() => getSession(), onAttempt);
       if (!session) {
         onSignedOut(); // nessuna sessione: qui sí che è un vero logout
-        autoPasskey();
+        if (wasIdleLogout()) autoPasskey(); // l'impronta da sola solo se l'ultima uscita è stata per inattività
         return;
       }
 
