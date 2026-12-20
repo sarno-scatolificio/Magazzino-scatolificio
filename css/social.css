@@ -342,3 +342,17 @@
   #soc-tour, .tour-progress i { transition-duration: 1ms; }
   .tour-spot.is-tap::after, .tour-dot, .tour-ok, .tour-card, .tour-body.is-in { animation: none; }
 }
+
+/* Popup di invito al tour (social-tour.js → askToStart) */
+#soc-tour-invite { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 20px; background: rgba(8, 12, 26, 0.66); opacity: 0; transition: opacity .3s ease; }
+#soc-tour-invite.is-on { opacity: 1; }
+#soc-tour-invite.is-off { opacity: 0; transition-duration: .24s; }
+.tinv-card { position: relative; width: min(100%, 380px); box-sizing: border-box; padding: 26px 20px 18px; text-align: center; background: #fff; color: #1c2433; border-radius: 26px; box-shadow: 0 30px 70px -18px rgba(8, 12, 26, 0.75); transform: translateY(22px) scale(.95); transition: transform .55s cubic-bezier(.16, 1, .3, 1); }
+#soc-tour-invite.is-on .tinv-card { transform: none; }
+.tinv-chip { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); padding: 3px 12px; border-radius: 99px; background: #1c2433; color: #fff; font: 700 10.5px 'Space Grotesk', sans-serif; letter-spacing: .14em; text-transform: uppercase; }
+.tinv-ico { display: grid; place-items: center; width: 68px; height: 68px; margin: 4px auto 14px; border-radius: 22px; color: #fff; background: linear-gradient(135deg, #3a5da8, var(--accent, #2f4f92)); box-shadow: 0 16px 30px -14px rgba(47, 79, 146, 0.9); }
+.tinv-title { margin: 0 0 8px; font: 700 22px/1.2 'Space Grotesk', sans-serif; }
+.tinv-text { margin: 0; font-size: 14.5px; line-height: 1.5; color: #2b3447; }
+.tinv-note { margin: 12px 0 0; font-size: 12.5px; line-height: 1.45; color: #6b7488; }
+.tinv-actions { display: grid; gap: 10px; margin-top: 18px; }
+@media (prefers-reduced-motion: reduce) { #soc-tour-invite, .tinv-card { transition-duration: 1ms; } }
