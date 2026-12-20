@@ -132,7 +132,19 @@ async function replaySocialTour() {
 }
 document.getElementById('settings-social-tour-btn')?.addEventListener('click', replaySocialTour);
 
+/** Il tour parte sempre dai Movimenti: se si è in un'altra sezione (es. Impostazioni, da «Rivedi il tour») ci si sposta
+ *  e si lascia il tempo di capire dove si è, prima che compaia il primo passo. */
+async function goToMovimenti(uid) {
+  const nav = document.querySelector('[data-nav-target="scanner"]');
+  if (!nav) return;
+  const already = nav.classList.contains('nav-active');
+  if (!already) nav.click(); // stessa navigazione di un tocco sulla barra (con le sue animazioni)
+  await sleep(already ? 450 : 1500);
+  if (authState.profile?.id !== uid) throw new Error('uscito dall\'account');
+}
+
 async function runTour(uid) {
+  await goToMovimenti(uid);
   build();
   const name = authState.profile?.full_name || authState.profile?.email || 'Tu';
   startDemo({ id: uid, name });
