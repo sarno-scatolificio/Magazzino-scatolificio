@@ -22,6 +22,7 @@ import { initActivityLog } from '../features/impostazioni/activity-log.js';
 import { initPushSettings, syncPushToggle } from '../features/impostazioni/push-settings.js';
 import { maybeInviteToPush } from './push-invite.js';
 import { maybeStartSocialTour } from '../features/social/social-tour.js';
+import { initChat, startChat, stopChat } from '../features/chat/chat.js';
 import { initSocial, startSocial, stopSocial, openSocialTarget, onPushMessage } from '../features/social/social.js';
 import { initPasskeySettings, syncPasskeyToggle } from '../features/impostazioni/passkey-settings.js';
 import { initInterventi, enterInterventi, resetInterventi, setInterventiFab, openInterventoById } from '../features/interventi/interventi.js';
@@ -189,6 +190,7 @@ function onAuthed(profile) {
     initActivityLog();
     initPushSettings();
     initSocial({ openIntervento: openInterventoFromNotification });
+    initChat(); // pulsante della chat in testata
     initPasskeySettings();
     initInterventi();
     initUnseenBadge();
@@ -250,6 +252,7 @@ function onAuthed(profile) {
   syncPushToggle(profile.id);
   maybeInviteToPush(profile.id); // invito unico ad attivare le notifiche, solo se non sono già attive
   startSocial(profile); // campanella, avvisi in arrivo, reazioni e commenti
+  startChat(profile); // chat istantanea: conversazioni, messaggi in tempo reale, non letti
   maybeStartSocialTour(profile); // tour guidato su reazioni e commenti: al primo avvio, finché non è completato
   syncPasskeyToggle(profile);
   // Si è toccata una notifica: dritti all'intervento (senza passare dall'animazione d'ingresso dello Scanner)
@@ -264,6 +267,7 @@ function onSignedOut() {
   // al login successivo, magari di un altro utente). Solo se l'app è già
   // stata avviata: al primo caricamento senza sessione non c'è nulla da chiudere.
   stopSocial(); // niente avvisi, canali o dati dell'utente precedente
+  stopChat();
   if (modulesInitialized) {
     resetLayers();
     closeAllOverlays();
