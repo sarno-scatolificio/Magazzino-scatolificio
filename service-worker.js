@@ -18,13 +18,14 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v343';
+const CACHE_NAME = 'magazzino-shell-v344';
 const APP_SHELL = [
   './',
   './index.html',
   './css/style.css',
   './css/desktop.css',
   './css/social.css',
+  './css/chat.css',
   './js/shared/desktop.js',
   './config/tailwind.config.js',
   './manifest.json',
@@ -109,7 +110,9 @@ const APP_SHELL = [
   './js/features/social/social-inbox.js',
   './js/features/social/social-fx.js',
   './js/features/social/social-tour.js',
+  './js/features/chat/chat.js',
   './js/data/supabase-social.js',
+  './js/data/supabase-chat.js',
   './js/data/social-demo.js',
   './js/features/interventi/interventi-detail.js',
   './js/features/interventi/interventi-desktop.js',

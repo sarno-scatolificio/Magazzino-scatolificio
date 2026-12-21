@@ -51,6 +51,7 @@
 
 <link rel="stylesheet" href="./css/style.css">
 <link rel="stylesheet" href="./css/social.css">
+<link rel="stylesheet" href="./css/chat.css">
 <link rel="stylesheet" href="./css/desktop.css" media="(min-width: 1024px)">
 </head>
 <body class="bg-graphite-900 text-graphite-100 font-body min-h-screen">
@@ -170,6 +171,10 @@
 
       <div class="hdr-right flex items-center gap-2 shrink-0">
         <span id="user-role-badge" class="ui-label whitespace-nowrap font-display font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">—</span>
+        <button id="chat-btn" type="button" aria-label="Chat" class="hit-area-sm w-9 h-9 rounded-lg flex items-center justify-center text-white transition-colors relative">
+          <span class="chat-btn-ico flex items-center justify-center"><i data-lucide="messages-square" class="w-5 h-5" stroke-width="1.8"></i></span>
+          <span id="chat-badge" class="soc-badge" aria-hidden="true"></span>
+        </button>
         <button id="social-bell-btn" type="button" aria-label="Attività" class="hit-area-sm w-9 h-9 rounded-lg flex items-center justify-center text-white transition-colors relative">
           <i data-lucide="bell" class="w-5 h-5" stroke-width="1.8"></i>
           <span id="social-bell-badge" class="soc-badge" aria-hidden="true"></span>
