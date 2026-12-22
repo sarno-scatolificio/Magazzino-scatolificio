@@ -15,28 +15,35 @@ const TOGGLES = [
     toggleId: 'push-toggle',
     noteId: 'push-sub',
     name: 'nuovi interventi',
-    note: 'Avviso quando un collega inserisce un intervento da effettuare. Dalle 22 alle 7 restano in attesa e arrivano dopo le 7.',
+    note: 'Da effettuare',
   },
   {
     kind: 'scorta',
     toggleId: 'push-scorta-toggle',
     noteId: 'push-scorta-sub',
     name: 'articoli sotto scorta',
-    note: 'Avviso quando un articolo scende sotto la scorta minima. Dalle 22 alle 7 restano in attesa e arrivano dopo le 7 in un solo riepilogo.',
+    note: 'Articoli sotto il minimo',
   },
   {
     kind: 'social',
     toggleId: 'push-social-toggle',
     noteId: 'push-social-sub',
     name: 'reazioni e commenti',
-    note: 'Avviso quando un collega reagisce o commenta un tuo movimento o intervento, o una discussione a cui partecipi. Dalle 22 alle 7 non arrivano: li trovi nelle Attività (campanella).',
+    note: 'Sulle tue attività',
   },
   {
     kind: 'chat',
     toggleId: 'push-chat-toggle',
     noteId: 'push-chat-sub',
     name: 'messaggi in chat',
-    note: 'Avviso per i nuovi messaggi, anche ad app chiusa. Dalle 22 alle 7 non arrivano: li trovi nella chat.',
+    note: 'Nuovi messaggi',
+  },
+  {
+    kind: 'notte',
+    toggleId: 'push-notte-toggle',
+    noteId: 'push-notte-sub',
+    name: 'notturne',
+    note: 'Dalle 22 alle 7, per le voci attive sopra',
   },
 ];
 
@@ -96,6 +103,8 @@ export function initPushSettings() {
           console.error(err);
           setNote(t, `Il telefono è pronto, ma il server non ha salvato l'attivazione. Esci, rientra e riprova.${err.detail ? ` (${err.detail})` : ''}`);
           toastError('Attivazione non salvata sul server. Esci, rientra e riprova.');
+        } else if (err instanceof PushError && err.code === 'nessuna') {
+          toastError('Attiva prima almeno un tipo di notifica.');
         } else {
           console.error(err);
           toastError('Impossibile cambiare le notifiche. Controlla la connessione e riprova.');
