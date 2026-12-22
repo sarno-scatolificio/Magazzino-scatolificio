@@ -12,6 +12,7 @@ import { escapeHtml } from '../../shared/html-utils.js';
 import { openOverlay, closeOverlay } from '../../shared/ui-utils.js';
 import feedback from '../../shared/feedback.js';
 import { confirmDialog } from '../../shared/ui-modal.js';
+import { pushKindOn } from '../../core/push.js';
 import { pushLayer, releaseLayer } from '../../core/nav-history.js';
 import { avatarHtml, initialsOf } from '../social/social-config.js';
 import { chatInbox, chatUsers, chatOpenDirect, chatMessagesList, chatSend, chatMarkRead, chatSubscribe, chatTypingChannel, chatClear } from '../../data/supabase.js';
@@ -844,8 +845,31 @@ async function onIncoming(row) {
     feedback.commentReceive?.();
     if (!overlayOpen()) showBanner(c, row);
   }
+  if (document.hidden) notifyHidden(c, row);
   paintBadge({ bump: !viewing });
   if (overlay) paintInbox({ bumpId: c.conversation_id });
+}
+
+/** App ridotta a icona (ma aperta): avviso di sistema, anche senza la push dal server */
+async function notifyHidden(c, row) {
+  if (!pushKindOn(st.uid, 'chat')) return;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const tag = `chat-${c.conversation_id}`;
+    // se la push dal server è già arrivata per questa chat non si suona due volte
+    const shown = await reg.getNotifications({ tag });
+    const who = row.sender_name || 'Un collega';
+    await reg.showNotification(c.kind === 'group' ? `${who} · Tutti` : who, {
+      body: String(row.body || '').replace(/\s+/g, ' ').slice(0, 140),
+      icon: './assets/icons/icon-192.png',
+      badge: './assets/icons/badge-chat.png',
+      tag,
+      renotify: !shown.some((n) => Date.now() - (n.data?.at || 0) < 10000),
+      data: { kind: 'chat', id: c.conversation_id, url: `./?chat=${c.conversation_id}`, at: Date.now() },
+    });
+  } catch (err) {
+    console.warn('Chat: avviso di sistema non mostrato', err);
+  }
 }
 
 function markReadSoon() {
