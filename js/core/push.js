@@ -49,7 +49,7 @@ function savedPrefs(uid) {
   try {
     const raw = JSON.parse(localStorage.getItem(PREFS_KEY) || 'null');
     // «social» (reazioni e commenti) è nato dopo: chi non l'ha mai scelto lo ha attivo, come l'impostazione del database
-    if (raw && raw.uid === uid) return { interventi: !!raw.interventi, scorta: !!raw.scorta, social: raw.social === undefined ? true : !!raw.social, chat: raw.chat === undefined ? true : !!raw.chat };
+    if (raw && raw.uid === uid) return { interventi: !!raw.interventi, scorta: !!raw.scorta, social: raw.social === undefined ? true : !!raw.social, chat: raw.chat === undefined ? true : !!raw.chat, notte: !!raw.notte };
     if (localStorage.getItem(LEGACY_KEY) === uid) return { interventi: true, scorta: false, social: true, chat: true };
   } catch (err) {
     /* memoria locale non leggibile: come se non ci fossero preferenze */
@@ -116,6 +116,7 @@ async function ensureSubscription() {
  */
 export async function setPushPref(uid, kind, on) {
   const next = { ...savedPrefs(uid), [kind]: !!on };
+  if (kind === 'notte' && on && !anyOn(next)) throw new PushError('nessuna');
   if (!anyOn(next)) {
     await disablePush();
     return next;
