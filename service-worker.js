@@ -18,7 +18,7 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v344';
+const CACHE_NAME = 'magazzino-shell-v345';
 const APP_SHELL = [
   './',
   './index.html',
@@ -164,6 +164,7 @@ const APP_SHELL = [
   './assets/icons/badge-scorta.png',
   './assets/icons/badge-intervento.png',
   './assets/icons/badge-social.png',
+  './assets/icons/badge-chat.png',
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-192-maskable.png',
@@ -299,6 +300,24 @@ self.addEventListener('push', (event) => {
     data = { body: event.data ? event.data.text() : '' };
   }
   const title = data.title || 'Nuovo intervento da effettuare';
+  if (data.kind === 'chat') {
+    event.waitUntil(
+      (async () => {
+        const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        // Con l'app visibile ci pensa la chat (numerino e avviso in alto)
+        if (windows.some((c) => c.visibilityState === 'visible' && new URL(c.url).origin === self.location.origin)) return;
+        await self.registration.showNotification(title, {
+          body: data.body || '',
+          icon: './assets/icons/icon-192.png',
+          badge: './assets/icons/badge-chat.png',
+          tag: data.tag || undefined,
+          renotify: !!data.tag,
+          data: { kind: 'chat', id: data.id, url: data.url || './' },
+        });
+      })()
+    );
+    return;
+  }
   if (data.kind === 'social') {
     // Reazione o commento: con l'app aperta e visibile ci pensa l'app (animazione e suono): niente notifica doppia
     event.waitUntil(
@@ -346,7 +365,8 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of windows) {
         if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
           await client.focus();
-          if (kind === 'social') client.postMessage({ type: 'open-social', target: (event.notification.data || {}).target, id });
+          if (kind === 'chat') client.postMessage({ type: 'open-chat', id });
+          else if (kind === 'social') client.postMessage({ type: 'open-social', target: (event.notification.data || {}).target, id });
           else if (kind === 'sotto-scorta') client.postMessage({ type: 'open-sottoscorta' });
           else if (id) client.postMessage({ type: 'open-intervento', id });
           return;
