@@ -18,7 +18,7 @@
 // non succede nulla di grave: semplicemente niente copia offline.
 // =============================================================
 
-const CACHE_NAME = 'magazzino-shell-v346';
+const CACHE_NAME = 'magazzino-shell-v347';
 const APP_SHELL = [
   './',
   './index.html',
@@ -306,13 +306,14 @@ self.addEventListener('push', (event) => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         // Con l'app visibile ci pensa la chat (numerino e avviso in alto)
         if (windows.some((c) => c.visibilityState === 'visible' && new URL(c.url).origin === self.location.origin)) return;
+        const shown = data.tag ? await self.registration.getNotifications({ tag: data.tag }) : [];
         await self.registration.showNotification(title, {
           body: data.body || '',
           icon: './assets/icons/icon-192.png',
           badge: './assets/icons/badge-chat.png',
           tag: data.tag || undefined,
-          renotify: !!data.tag,
-          data: { kind: 'chat', id: data.id, url: data.url || './' },
+          renotify: !!data.tag && !shown.some((n) => Date.now() - (n.data?.at || 0) < 10000),
+          data: { kind: 'chat', id: data.id, url: data.url || './', at: Date.now() },
         });
       })()
     );
