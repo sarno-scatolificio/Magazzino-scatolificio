@@ -48,6 +48,8 @@
   /* ---------- Testata e contenuto ---------- */
   .app-header { left: var(--side-w) !important; }
   .hdr-row { max-width: 1480px !important; padding-left: 28px !important; padding-right: 28px !important; }
+  /* icone della testata (chat, attività, impostazioni) allineate al bordo destro */
+  .hdr-right { margin-left: auto; gap: 12px; }
   #hsearch { max-width: 620px; }
   /* il padding in alto deve restare quello della testata fissa (--header-h), altrimenti il contenuto finisce sotto di essa */
   .view-host { max-width: 1480px !important; padding: calc(var(--header-h, 56px) + 1.5rem) 28px 40px !important; }
