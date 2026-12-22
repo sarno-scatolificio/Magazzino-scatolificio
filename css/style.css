@@ -2875,7 +2875,7 @@ button[aria-checked="true"] > .int-check { background: var(--accent); border-col
 
 /* Ingranaggio delle Impostazioni (testata): a Impostazioni aperte resta a un quarto di giro (orario);
    chiudendole torna indietro con una transizione (antioraria). Nessuno scatto a fine corsa. */
-.settings-gear { transform-origin: 50% 50%; transform: rotate(0deg); transition: transform 380ms cubic-bezier(0.8, 0, 0.8, 0.2); }
+.settings-gear { transform-origin: 50% 50%; transform: none; transition: transform 380ms cubic-bezier(0.8, 0, 0.8, 0.2); }
 #settings-btn.is-open .settings-gear { transform: rotate(90deg); transition-duration: 420ms; transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1); }
 @media (prefers-reduced-motion: reduce) { .settings-gear { transition-duration: 1ms; } }
 
