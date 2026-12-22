@@ -72,6 +72,11 @@ export function pushPrefsOn(uid) {
   return anyOn(savedPrefs(uid));
 }
 
+/** true se questo utente, su questo dispositivo, ha acceso quel tipo di notifica */
+export function pushKindOn(uid, kind) {
+  return pushPermission() === 'granted' && !!savedPrefs(uid)[kind];
+}
+
 /** Service worker pronto (con un tempo massimo: se non è registrato non si resta in attesa all'infinito) */
 async function getRegistration() {
   const reg = await Promise.race([
