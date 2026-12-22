@@ -1050,6 +1050,71 @@
       </div>
       </div>
       <div class="set-group">
+        <p class="set-group-title">Notifiche</p>
+        <div class="card-plate">
+          <div id="push-chat-row">
+          <label class="set-row cursor-pointer select-none">
+            <span class="set-ico"><i data-lucide="messages-square" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
+            <span class="set-text"><span class="set-title font-display">Chat</span><span id="push-chat-sub" class="set-sub">Nuovi messaggi</span></span>
+            <span class="relative inline-block w-11 h-6 shrink-0">
+              <input id="push-chat-toggle" type="checkbox" class="peer sr-only">
+              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+            </span>
+          </label>
+          </div>
+          <div id="push-social-row">
+          <label class="set-row cursor-pointer select-none">
+            <span class="set-ico"><i data-lucide="message-circle" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
+            <span class="set-text"><span class="set-title font-display">Reazioni e commenti</span><span id="push-social-sub" class="set-sub">Sulle tue attività</span></span>
+            <span class="relative inline-block w-11 h-6 shrink-0">
+              <input id="push-social-toggle" type="checkbox" class="peer sr-only">
+              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+            </span>
+          </label>
+          </div>
+          <div id="push-row">
+          <label class="set-row cursor-pointer select-none">
+            <span class="set-ico"><i data-lucide="bell-ring" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
+            <span class="set-text"><span class="set-title font-display">Nuovi interventi</span><span id="push-sub" class="set-sub">Da effettuare</span></span>
+            <span class="relative inline-block w-11 h-6 shrink-0">
+              <input id="push-toggle" type="checkbox" class="peer sr-only">
+              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+            </span>
+          </label>
+          </div>
+          <div id="push-scorta-row">
+          <label class="set-row cursor-pointer select-none">
+            <span class="set-ico"><i data-lucide="package-minus" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
+            <span class="set-text"><span class="set-title font-display">Sotto scorta</span><span id="push-scorta-sub" class="set-sub">Articoli sotto il minimo</span></span>
+            <span class="relative inline-block w-11 h-6 shrink-0">
+              <input id="push-scorta-toggle" type="checkbox" class="peer sr-only">
+              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+            </span>
+          </label>
+          </div>
+        </div>
+      </div>
+      <div class="set-group">
+        <p class="set-group-title">Orario notifiche</p>
+        <div class="card-plate">
+          <div id="push-notte-row">
+          <label class="set-row cursor-pointer select-none">
+            <span class="set-ico"><i data-lucide="moon" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
+            <span class="set-text"><span class="set-title font-display">Ricevi anche di notte</span><span id="push-notte-sub" class="set-sub">Dalle 22 alle 7, per le voci attive sopra</span></span>
+            <span class="relative inline-block w-11 h-6 shrink-0">
+              <input id="push-notte-toggle" type="checkbox" class="peer sr-only">
+              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
+              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
+            </span>
+          </label>
+          </div>
+        </div>
+      </div>
+      <div class="set-group">
         <h3 class="set-group-title">Preferenze</h3>
         <div class="card-plate rounded-xl overflow-hidden">
           <label class="set-row cursor-pointer select-none">
@@ -1072,56 +1137,12 @@
             </span>
           </label>
           </div>
-          <div id="push-row">
-          <label class="set-row cursor-pointer select-none">
-            <span class="set-ico"><i data-lucide="bell-ring" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
-            <span class="set-text"><span class="set-title font-display">Notifiche nuovi interventi</span><span id="push-sub" class="set-sub">Avviso quando un collega inserisce un intervento da effettuare. Dalle 22 alle 7 restano in attesa e arrivano dopo le 7.</span></span>
-            <span class="relative inline-block w-11 h-6 shrink-0">
-              <input id="push-toggle" type="checkbox" class="peer sr-only">
-              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
-              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
-            </span>
-          </label>
-          </div>
           <div id="passkey-row">
           <label class="set-row cursor-pointer select-none">
             <span class="set-ico"><i data-lucide="fingerprint" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
             <span class="set-text"><span class="set-title font-display">Accesso con impronta</span><span id="passkey-sub" class="set-sub">Entra con impronta o volto al posto della password, su questo telefono.</span></span>
             <span class="relative inline-block w-11 h-6 shrink-0">
               <input id="passkey-toggle" type="checkbox" class="peer sr-only">
-              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
-              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
-            </span>
-          </label>
-          </div>
-          <div id="push-scorta-row">
-          <label class="set-row cursor-pointer select-none">
-            <span class="set-ico"><i data-lucide="package-minus" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
-            <span class="set-text"><span class="set-title font-display">Notifiche articoli sotto scorta</span><span id="push-scorta-sub" class="set-sub">Avviso quando un articolo scende sotto la scorta minima. Dalle 22 alle 7 restano in attesa e arrivano dopo le 7 in un solo riepilogo.</span></span>
-            <span class="relative inline-block w-11 h-6 shrink-0">
-              <input id="push-scorta-toggle" type="checkbox" class="peer sr-only">
-              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
-              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
-            </span>
-          </label>
-          </div>
-          <div id="push-social-row">
-          <label class="set-row cursor-pointer select-none">
-            <span class="set-ico"><i data-lucide="message-circle" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
-            <span class="set-text"><span class="set-title font-display">Notifiche reazioni e commenti</span><span id="push-social-sub" class="set-sub">Avviso quando un collega reagisce o commenta un tuo movimento o intervento, o una discussione a cui partecipi. Dalle 22 alle 7 non arrivano: li trovi nelle Attività (campanella).</span></span>
-            <span class="relative inline-block w-11 h-6 shrink-0">
-              <input id="push-social-toggle" type="checkbox" class="peer sr-only">
-              <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
-              <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
-            </span>
-          </label>
-          </div>
-          <div id="push-chat-row">
-          <label class="set-row cursor-pointer select-none">
-            <span class="set-ico"><i data-lucide="messages-square" class="w-[18px] h-[18px]" stroke-width="2"></i></span>
-            <span class="set-text"><span class="set-title font-display">Notifiche chat</span><span id="push-chat-sub" class="set-sub">Avviso per i nuovi messaggi, anche ad app chiusa. Dalle 22 alle 7 non arrivano: li trovi nella chat.</span></span>
-            <span class="relative inline-block w-11 h-6 shrink-0">
-              <input id="push-chat-toggle" type="checkbox" class="peer sr-only">
               <span class="absolute inset-0 rounded-full bg-graphite-700 peer-checked:bg-amber-400 transition-colors"></span>
               <span class="absolute left-0.5 top-0.5 w-5 h-5 rounded-full bg-white shadow transition-transform peer-checked:translate-x-5"></span>
             </span>
