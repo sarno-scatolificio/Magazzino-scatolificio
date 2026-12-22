@@ -31,6 +31,13 @@ const TOGGLES = [
     name: 'reazioni e commenti',
     note: 'Avviso quando un collega reagisce o commenta un tuo movimento o intervento, o una discussione a cui partecipi. Dalle 22 alle 7 non arrivano: li trovi nelle Attività (campanella).',
   },
+  {
+    kind: 'chat',
+    toggleId: 'push-chat-toggle',
+    noteId: 'push-chat-sub',
+    name: 'messaggi in chat',
+    note: 'Avviso per i nuovi messaggi, anche ad app chiusa. Dalle 22 alle 7 non arrivano: li trovi nella chat.',
+  },
 ];
 
 let busy = false;
