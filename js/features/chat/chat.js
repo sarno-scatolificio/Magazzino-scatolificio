@@ -11,9 +11,10 @@
 import { escapeHtml } from '../../shared/html-utils.js';
 import { openOverlay, closeOverlay } from '../../shared/ui-utils.js';
 import feedback from '../../shared/feedback.js';
+import { confirmDialog } from '../../shared/ui-modal.js';
 import { pushLayer, releaseLayer } from '../../core/nav-history.js';
 import { avatarHtml, initialsOf } from '../social/social-config.js';
-import { chatInbox, chatUsers, chatOpenDirect, chatMessagesList, chatSend, chatMarkRead, chatSubscribe, chatTypingChannel } from '../../data/supabase.js';
+import { chatInbox, chatUsers, chatOpenDirect, chatMessagesList, chatSend, chatMarkRead, chatSubscribe, chatTypingChannel, chatClear } from '../../data/supabase.js';
 
 const PAGE = 40; // messaggi caricati per volta
 const POLL_MS = 40000; // controllo di riserva se il tempo reale non arriva
@@ -51,6 +52,7 @@ const PATHS = {
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   down: '<path d="M12 5v14"/><path d="m19 12-7 7-7-7"/>',
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   alert: '<circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>',
   chat: '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>',
 };
@@ -218,6 +220,7 @@ function build() {
             <button type="button" class="chat-hbtn" data-back aria-label="Torna alle conversazioni">${svg('back', 22, 2.3)}</button>
             <span class="chat-c-av" data-c-av></span>
             <div class="chat-head-txt"><h2 class="chat-h-title chat-h-title--conv" data-c-title>—</h2><p class="chat-h-sub" data-c-sub></p></div>
+            <button type="button" class="chat-hbtn" data-delete aria-label="Elimina la chat">${svg('trash', 20, 2.1)}</button>
             <button type="button" class="chat-hbtn" data-close aria-label="Chiudi la chat">${svg('close', 22, 2.3)}</button>
           </div>
         </div>
@@ -260,6 +263,7 @@ function build() {
 
   overlay.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => closeOverlay(overlay)));
   overlay.addEventListener('click', (e) => e.target === overlay && closeOverlay(overlay));
+  q('[data-delete]').addEventListener('click', deleteConversation);
   q('[data-new]').addEventListener('click', openNewChat);
   q('[data-back-new]').addEventListener('click', () => goBack());
   q('[data-back]').addEventListener('click', () => goBack());
@@ -364,9 +368,11 @@ export async function openChat({ conversationId = null } = {}) {
   }
   hideBanner();
   refreshInbox().then(() => {
-    if (conversationId && !st.conv) {
+    if (conversationId && st.conv?.id !== conversationId) {
       const c = st.inbox.find((x) => x.conversation_id === conversationId);
-      if (c) openConversation(c);
+      if (!c) return;
+      if (st.conv) goBack();
+      openConversation(c);
     }
   });
 }
@@ -519,6 +525,28 @@ function leaveConversation({ silent = false } = {}) {
   clearTimeout(conv.typingTimer);
   st.conv = null;
   if (!silent) paintInbox();
+}
+
+async function deleteConversation() {
+  const conv = st.conv;
+  if (!conv) return;
+  const ok = await confirmDialog({
+    title: conv.kind === 'group' ? 'Svuotare la chat?' : 'Eliminare la chat?',
+    message: 'I messaggi spariscono solo per te: gli altri continuano a vederli. Non si può annullare.',
+    confirmLabel: conv.kind === 'group' ? 'Svuota' : 'Elimina',
+    danger: true,
+  });
+  if (!ok || st.conv !== conv) return;
+  try {
+    await chatClear(conv.id);
+  } catch (err) {
+    console.error(err);
+    await confirmDialog({ title: 'Chat non eliminata', message: 'Controlla la connessione e riprova.', confirmLabel: 'Ok' });
+    return;
+  }
+  if (conv.kind !== 'group') st.inbox = st.inbox.filter((c) => c.conversation_id !== conv.id);
+  if (st.conv === conv) goBack();
+  await refreshInbox();
 }
 
 function paintSub() {
