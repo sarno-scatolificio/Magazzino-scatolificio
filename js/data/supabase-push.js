@@ -23,6 +23,8 @@ export async function savePushSubscription(subscription, prefs = { interventi: t
     p_chat: prefs.chat !== false,
   });
   if (error) throw error;
+  const night = await supabase.rpc('set_push_notte', { p_endpoint: json.endpoint, p_on: !!prefs.notte });
+  if (night.error) throw night.error;
 }
 
 /** Toglie l'abbonamento di questo dispositivo: non arriveranno più notifiche finché non si riattiva */
