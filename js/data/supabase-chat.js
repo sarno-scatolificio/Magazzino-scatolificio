@@ -38,6 +38,11 @@ export async function chatSend(conversationId, body, clientId) {
   return rpc('chat_send', { p_conv: conversationId, p_body: body, p_client_id: clientId || null });
 }
 
+/** Elimina la chat solo per me (i messaggi restano agli altri) */
+export async function chatClear(conversationId) {
+  await rpc('chat_clear', { p_conv: conversationId });
+}
+
 export async function chatMarkRead(conversationId) {
   await rpc('chat_mark_read', { p_conv: conversationId });
 }
