@@ -22,7 +22,7 @@ import { initActivityLog } from '../features/impostazioni/activity-log.js';
 import { initPushSettings, syncPushToggle } from '../features/impostazioni/push-settings.js';
 import { maybeInviteToPush } from './push-invite.js';
 import { maybeStartSocialTour } from '../features/social/social-tour.js';
-import { initChat, startChat, stopChat } from '../features/chat/chat.js';
+import { initChat, startChat, stopChat, openChat } from '../features/chat/chat.js';
 import { initSocial, startSocial, stopSocial, openSocialTarget, onPushMessage } from '../features/social/social.js';
 import { initPasskeySettings, syncPasskeyToggle } from '../features/impostazioni/passkey-settings.js';
 import { initInterventi, enterInterventi, resetInterventi, setInterventiFab, openInterventoById } from '../features/interventi/interventi.js';
@@ -108,6 +108,19 @@ function consumePendingSocial() {
   return true;
 }
 
+// Si è toccata una notifica della chat (?chat=id o messaggio del service worker)
+let pendingChat = new URLSearchParams(window.location.search).get('chat');
+
+function consumePendingChat() {
+  if (!pendingChat) return;
+  const conversationId = pendingChat;
+  pendingChat = null;
+  const url = new URL(window.location.href);
+  url.searchParams.delete('chat');
+  window.history.replaceState(window.history.state, '', url);
+  openChat({ conversationId });
+}
+
 /** Apre l'intervento in attesa, se c'è (si usa dopo l'accesso, quando l'app è pronta) */
 function consumePendingIntervento() {
   if (!pendingInterventoId) return false;
@@ -135,6 +148,9 @@ navigator.serviceWorker?.addEventListener('message', (event) => {
   } else if (event.data?.type === 'open-social') {
     pendingSocial = parseSocial(`${event.data.target}:${event.data.id}`);
     if (ready()) consumePendingSocial();
+  } else if (event.data?.type === 'open-chat' && event.data.id) {
+    pendingChat = event.data.id;
+    if (ready()) consumePendingChat();
   } else if (event.data?.type === 'social-push') {
     onPushMessage(); // push arrivata con l'app aperta: si controllano subito i nuovi avvisi
   }
@@ -258,6 +274,7 @@ function onAuthed(profile) {
   // Si è toccata una notifica: dritti all'intervento (senza passare dall'animazione d'ingresso dello Scanner)
   consumePendingIntervento();
   consumePendingSottoScorta();
+  consumePendingChat();
   consumePendingSocial();
 }
 
